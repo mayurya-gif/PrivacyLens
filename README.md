@@ -2,6 +2,8 @@
 
 Privacy risk intelligence for iOS apps — aggregates App Store nutrition labels, privacy policies, and tracker databases into a clear A–F grade.
 
+**Repository:** https://github.com/mayureshkulkarni/PrivacyLens
+
 ## Phase 1 checkpoint — Backend foundation
 
 ### Quick start (Docker)
