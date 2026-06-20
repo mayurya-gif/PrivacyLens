@@ -1,0 +1,90 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RiskScoreSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    overall_grade: str = Field(alias="overallGrade")
+    overall_score: float = Field(alias="overallScore")
+    collection_score: float = Field(alias="collectionScore")
+    sharing_score: float = Field(alias="sharingScore")
+    consistency_score: float = Field(alias="consistencyScore")
+    high_risk_sdks: int = Field(alias="highRiskSdks")
+    sells_data: bool = Field(alias="sellsData")
+    computed_at: datetime | None = Field(default=None, alias="computedAt")
+
+
+class PolicySignalsSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    sells_data: bool | None = Field(default=None, alias="sellsData")
+    named_third_parties: list[str] | None = Field(default=None, alias="namedThirdParties")
+    retention_period: str | None = Field(default=None, alias="retentionPeriod")
+    has_opt_out: bool | None = Field(default=None, alias="hasOptOut")
+    transfers_internationally: bool | None = Field(default=None, alias="transfersInternationally")
+    red_flags: list[str] | None = Field(default=None, alias="redFlags")
+    analyzed_at: datetime | None = Field(default=None, alias="analyzedAt")
+
+
+class SdkMatchSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    sdk_name: str | None = Field(default=None, alias="sdkName")
+    tracker_category: str | None = Field(default=None, alias="trackerCategory")
+    risk_level: str | None = Field(default=None, alias="riskLevel")
+    data_shared_with: str | None = Field(default=None, alias="dataSharedWith")
+
+
+class DiscrepancySchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    flag_type: str | None = Field(default=None, alias="flagType")
+    description: str | None = None
+    severity: str | None = None
+
+
+class DataTypeItem(BaseModel):
+    name: str
+    linked: bool = False
+
+
+class AppProfileSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    bundle_id: str = Field(alias="bundleId")
+    app_name: str = Field(alias="appName")
+    developer_name: str | None = Field(default=None, alias="developerName")
+    app_store_url: str | None = Field(default=None, alias="appStoreUrl")
+    icon_url: str | None = Field(default=None, alias="iconUrl")
+    category: str | None = None
+    privacy_policy_url: str | None = Field(default=None, alias="privacyPolicyUrl")
+    last_analyzed_at: datetime | None = Field(default=None, alias="lastAnalyzedAt")
+    risk_score: RiskScoreSchema | None = Field(default=None, alias="riskScore")
+    policy_signals: PolicySignalsSchema | None = Field(default=None, alias="policySignals")
+    sdk_matches: list[SdkMatchSchema] = Field(default_factory=list, alias="sdkMatches")
+    discrepancies: list[DiscrepancySchema] = Field(default_factory=list)
+    data_types: list[DataTypeItem] = Field(default_factory=list, alias="dataTypes")
+    analysis_status: str = Field(default="complete", alias="analysisStatus")
+
+
+class AnalyzeRequest(BaseModel):
+    bundle_id: str = Field(alias="bundleId")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class SearchResultSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    bundle_id: str = Field(alias="bundleId")
+    app_name: str = Field(alias="appName")
+    developer_name: str | None = Field(default=None, alias="developerName")
+    icon_url: str | None = Field(default=None, alias="iconUrl")
+    category: str | None = None
+
+
+class HealthResponse(BaseModel):
+    status: str
+    version: str = "0.1.0"

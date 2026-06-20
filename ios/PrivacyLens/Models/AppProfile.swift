@@ -1,0 +1,68 @@
+import Foundation
+
+struct AppProfile: Codable, Identifiable, Hashable {
+    var id: String { bundleId }
+    let bundleId: String
+    let appName: String
+    let developerName: String?
+    let appStoreUrl: String?
+    let iconUrl: String?
+    let category: String?
+    let privacyPolicyUrl: String?
+    let lastAnalyzedAt: Date?
+    let riskScore: RiskScore?
+    let policySignals: PolicySignals?
+    let sdkMatches: [SdkMatch]?
+    let discrepancies: [Discrepancy]?
+    let dataTypes: [DataTypeItem]?
+    let analysisStatus: String?
+}
+
+struct AppSearchResult: Codable, Identifiable, Hashable {
+    var id: String { bundleId }
+    let bundleId: String
+    let appName: String
+    let developerName: String?
+    let iconUrl: String?
+    let category: String?
+}
+
+struct RiskScore: Codable, Hashable {
+    let overallGrade: String
+    let overallScore: Double
+    let collectionScore: Double
+    let sharingScore: Double
+    let consistencyScore: Double
+    let highRiskSdks: Int
+    let sellsData: Bool
+}
+
+struct PolicySignals: Codable, Hashable {
+    let sellsData: Bool?
+    let namedThirdParties: [String]?
+    let retentionPeriod: String?
+    let hasOptOut: Bool?
+    let transfersInternationally: Bool?
+    let redFlags: [String]?
+}
+
+struct SdkMatch: Codable, Hashable, Identifiable {
+    var id: String { sdkName ?? UUID().uuidString }
+    let sdkName: String?
+    let trackerCategory: String?
+    let riskLevel: String?
+    let dataSharedWith: String?
+}
+
+struct Discrepancy: Codable, Hashable, Identifiable {
+    var id: String { description ?? UUID().uuidString }
+    let flagType: String?
+    let description: String?
+    let severity: String?
+}
+
+struct DataTypeItem: Codable, Hashable, Identifiable {
+    var id: String { name }
+    let name: String
+    let linked: Bool
+}
