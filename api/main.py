@@ -4,11 +4,21 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.middleware import SlowAPIMiddleware
 
 from api.config import settings
 from api.database import async_session_factory
+from api.errors import (
+    AnalysisError,
+    AppNotFoundError,
+    analysis_error_handler,
+    app_not_found_handler,
+    unhandled_error_handler,
+)
+from api.health import get_health_status
 from api.jobs.refresh import nightly_refresh
-from api.routers import apps, scores, search
+from api.middleware.rate_limit import register_rate_limiting
+from api.routers import apps, scores, search, trackers
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -26,15 +36,15 @@ async def lifespan(app: FastAPI):
         count = count_result.scalar() or 0
         if count == 0:
             try:
-                loaded = await refresh_tracker_database(session)
+                stats = await refresh_tracker_database(session)
                 await session.commit()
-                logger.info("Loaded %d trackers on startup", loaded)
+                logger.info("Loaded trackers on startup: %s", stats)
             except Exception:
                 logger.warning("Could not load tracker database on startup", exc_info=True)
 
     scheduler.add_job(nightly_refresh, "cron", hour=3, minute=0, id="nightly_refresh")
     scheduler.start()
-    logger.info("PrivacyLens API started")
+    logger.info("PrivacyLens API started (%s)", settings.environment)
     yield
     scheduler.shutdown(wait=False)
 
@@ -42,9 +52,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="PrivacyLens API",
     description="Privacy risk intelligence for iOS apps",
-    version="0.1.0",
+    version=settings.app_version,
     lifespan=lifespan,
 )
+
+register_rate_limiting(app)
+app.add_middleware(SlowAPIMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -54,12 +67,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_exception_handler(AppNotFoundError, app_not_found_handler)
+app.add_exception_handler(AnalysisError, analysis_error_handler)
+app.add_exception_handler(Exception, unhandled_error_handler)
+
 app.include_router(search.router)
 app.include_router(apps.router)
 app.include_router(scores.router)
+app.include_router(trackers.router)
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "version": "0.1.0"}
-
+    return await get_health_status()

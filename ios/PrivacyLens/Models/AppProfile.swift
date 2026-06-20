@@ -16,6 +16,14 @@ struct AppProfile: Codable, Identifiable, Hashable {
     let discrepancies: [Discrepancy]?
     let dataTypes: [DataTypeItem]?
     let analysisStatus: String?
+    let jobId: String?
+}
+
+struct AnalysisStatus: Codable {
+    let bundleId: String
+    let jobId: String?
+    let status: String
+    let error: String?
 }
 
 struct AppSearchResult: Codable, Identifiable, Hashable {

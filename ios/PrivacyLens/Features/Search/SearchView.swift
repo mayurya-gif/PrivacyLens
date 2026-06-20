@@ -5,10 +5,17 @@ struct SearchView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = SearchViewModel()
+    @State private var store = StoreKitManager.shared
     @State private var selectedProfile: AppProfile?
+    @State private var showPaywall = false
+    @State private var paywallReason = ""
 
     var body: some View {
         List {
+            if !store.isPremium {
+                freeUsageBanner
+            }
+
             if viewModel.isSearching {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if let error = viewModel.errorMessage {
@@ -56,16 +63,37 @@ struct SearchView: View {
         .navigationDestination(item: $selectedProfile) { profile in
             AppDetailView(app: profile)
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(reason: paywallReason)
+        }
+        .task { await store.refreshEntitlements() }
+    }
+
+    private var freeUsageBanner: some View {
+        let remaining = UsageTracker.shared.remainingFreeAnalyses(isPremium: false)
+        return Text("\(remaining) free analyses left today")
+            .font(DS.captionFont)
+            .foregroundStyle(.secondary)
+            .listRowBackground(Color.clear)
     }
 
     private func addApp(_ result: AppSearchResult) async {
+        guard UsageTracker.shared.canAnalyze(isPremium: store.isPremium) else {
+            paywallReason = "You've used all \(FreemiumConfig.freeDailyAnalyses) free analyses for today."
+            showPaywall = true
+            return
+        }
+
         do {
             let profile = try await viewModel.analyze(bundleId: result.bundleId)
+            UsageTracker.shared.recordAnalysis(isPremium: store.isPremium)
+
             let watched = WatchedApp(
                 bundleId: result.bundleId,
                 appName: result.appName,
                 developerName: result.developerName,
-                iconUrl: result.iconUrl
+                iconUrl: result.iconUrl,
+                lastKnownGrade: profile.riskScore?.overallGrade
             )
             modelContext.insert(watched)
             try modelContext.save()

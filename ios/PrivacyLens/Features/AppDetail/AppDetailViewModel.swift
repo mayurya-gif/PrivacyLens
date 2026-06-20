@@ -9,7 +9,9 @@ final class AppDetailViewModel {
     var sdkMatches: [SdkMatch] = []
     var dataTypes: [DataTypeItem] = []
     var criticalFlags: [Discrepancy] = []
+    var scoreHistory: [RiskScoreHistoryEntry] = []
     var isLoading = false
+    var errorMessage: String?
 
     init(app: AppProfile) {
         self.app = app
@@ -21,18 +23,39 @@ final class AppDetailViewModel {
     }
 
     func load() async {
-        guard riskScore == nil else { return }
+        guard riskScore == nil else {
+            await loadScoreHistory()
+            return
+        }
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         do {
             let profile = try await APIClient.shared.getAppProfile(bundleId: app.bundleId)
-            riskScore = profile.riskScore
-            policySignals = profile.policySignals
-            sdkMatches = profile.sdkMatches ?? []
-            dataTypes = profile.dataTypes ?? []
-            criticalFlags = (profile.discrepancies ?? []).filter { $0.severity == "critical" }
+            apply(profile)
+            if profile.riskScore == nil && profile.analysisStatus != "complete" {
+                let analyzed = try await APIClient.shared.analyzeApp(bundleId: app.bundleId)
+                apply(analyzed)
+            }
+            await loadScoreHistory()
         } catch {
-            // Keep cached/partial data
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Could not load privacy profile."
         }
+    }
+
+    private func loadScoreHistory() async {
+        do {
+            scoreHistory = try await APIClient.shared.getScoreHistory(bundleId: app.bundleId)
+        } catch {
+            scoreHistory = []
+        }
+    }
+
+    private func apply(_ profile: AppProfile) {
+        riskScore = profile.riskScore
+        policySignals = profile.policySignals
+        sdkMatches = profile.sdkMatches ?? []
+        dataTypes = profile.dataTypes ?? []
+        criticalFlags = (profile.discrepancies ?? []).filter { $0.severity == "critical" }
     }
 }

@@ -67,6 +67,16 @@ class AppProfileSchema(BaseModel):
     discrepancies: list[DiscrepancySchema] = Field(default_factory=list)
     data_types: list[DataTypeItem] = Field(default_factory=list, alias="dataTypes")
     analysis_status: str = Field(default="complete", alias="analysisStatus")
+    job_id: str | None = Field(default=None, alias="jobId")
+
+
+class AnalysisStatusSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    bundle_id: str = Field(alias="bundleId")
+    job_id: str | None = Field(default=None, alias="jobId")
+    status: str
+    error: str | None = None
 
 
 class AnalyzeRequest(BaseModel):

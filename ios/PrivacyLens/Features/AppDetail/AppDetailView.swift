@@ -18,6 +18,12 @@ struct AppDetailView: View {
                     DiscrepancyBanner(flags: viewModel.criticalFlags)
                 }
 
+                if let error = viewModel.errorMessage {
+                    ErrorBanner(message: error)
+                }
+
+                ScoreHistoryChartView(history: viewModel.scoreHistory)
+
                 arcBreakdownSection
                 trackersSection
                 policySection
@@ -276,5 +282,20 @@ struct DiscrepancyBanner: View {
         .background(DS.gradeColor("F").opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
         .padding(.horizontal, DS.pagePadding)
+    }
+}
+
+struct ErrorBanner: View {
+    let message: String
+
+    var body: some View {
+        Label(message, systemImage: "wifi.exclamationmark")
+            .font(DS.captionFont)
+            .foregroundStyle(.secondary)
+            .padding(DS.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.tertiarySystemFill))
+            .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+            .padding(.horizontal, DS.pagePadding)
     }
 }

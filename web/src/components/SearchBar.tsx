@@ -112,12 +112,32 @@ export function AnalyzeButton({ bundleId }: { bundleId: string }) {
   async function handleAnalyze() {
     setLoading(true);
     try {
-      await fetch(`${getClientApiUrl()}/apps/analyze`, {
+      const res = await fetch(`${getClientApiUrl()}/apps/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bundleId }),
       });
-      router.refresh();
+      if (!res.ok) return;
+
+      const profile = await res.json();
+      if (profile.analysisStatus === "complete") {
+        router.refresh();
+        return;
+      }
+
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const statusRes = await fetch(
+          `${getClientApiUrl()}/apps/${encodeURIComponent(bundleId)}/status`
+        );
+        if (!statusRes.ok) continue;
+        const status = await statusRes.json();
+        if (status.status === "finished" || status.status === "complete") {
+          router.refresh();
+          return;
+        }
+        if (status.status === "failed") return;
+      }
     } finally {
       setLoading(false);
     }

@@ -6,9 +6,11 @@ import { ArcCard } from "@/components/ArcCard";
 import { TrackerTable } from "@/components/TrackerTable";
 import { PolicyFlags } from "@/components/PolicyFlags";
 import { AnalyzeButton } from "@/components/SearchBar";
+import { AnalysisPending } from "@/components/AnalysisPending";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { analyzeApp, getAppProfile } from "@/lib/api";
+import { ScoreHistoryChart } from "@/components/ScoreHistoryChart";
+import { analyzeApp, getAppProfile, getScoreHistory } from "@/lib/api";
 import { verdictText } from "@/lib/utils";
 
 interface PageProps {
@@ -40,7 +42,6 @@ export default async function AppDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Auto-analyze if not yet scored
   if (!profile.riskScore && profile.analysisStatus !== "complete") {
     try {
       profile = await analyzeApp(decodedId);
@@ -50,10 +51,23 @@ export default async function AppDetailPage({ params }: PageProps) {
   }
 
   const score = profile.riskScore;
+  const isAnalyzing =
+    !score &&
+    (profile.analysisStatus === "pending" ||
+      profile.analysisStatus === "started" ||
+      profile.analysisStatus === "queued");
+
+  let scoreHistory: Awaited<ReturnType<typeof getScoreHistory>> = [];
+  if (score) {
+    try {
+      scoreHistory = await getScoreHistory(decodedId);
+    } catch {
+      // History is optional
+    }
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
-      {/* Hero */}
       <section className="mb-12 flex flex-col items-center gap-8 sm:flex-row sm:items-start">
         {profile.iconUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -82,38 +96,28 @@ export default async function AppDetailPage({ params }: PageProps) {
                 App Store <ExternalLink className="h-3 w-3" />
               </a>
             )}
-            {!score && <AnalyzeButton bundleId={decodedId} />}
+            {!score && !isAnalyzing && <AnalyzeButton bundleId={decodedId} />}
           </div>
         </div>
         {score && <GradeRing score={score} size={120} className="sm:ml-auto" />}
       </section>
 
-      {score ? (
+      {isAnalyzing ? (
+        <AnalysisPending bundleId={decodedId} initialProfile={profile} />
+      ) : score ? (
         <>
           <p className="mb-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
             {verdictText(score.overallGrade)}
           </p>
 
-          {/* Arc breakdown */}
           <section className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <ArcCard
-              label="Data collected"
-              score={score.collectionScore}
-              color="red"
-            />
-            <ArcCard
-              label="Shared with others"
-              score={score.sharingScore}
-              color="amber"
-            />
-            <ArcCard
-              label="Policy transparency"
-              score={score.consistencyScore}
-              color="green"
-            />
+            <ArcCard label="Data collected" score={score.collectionScore} color="red" />
+            <ArcCard label="Shared with others" score={score.sharingScore} color="amber" />
+            <ArcCard label="Policy transparency" score={score.consistencyScore} color="green" />
           </section>
 
           <div className="space-y-8">
+            <ScoreHistoryChart history={scoreHistory} />
             <TrackerTable sdks={profile.sdkMatches} />
             <PolicyFlags
               signals={profile.policySignals}

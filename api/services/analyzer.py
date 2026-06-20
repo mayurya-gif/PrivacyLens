@@ -13,20 +13,16 @@ from api.models.app_profile import (
 )
 from api.models.schemas import AppProfileSchema, DataTypeItem
 from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
-from api.services.consistency import check_discrepancies
+from api.services.consistency import check_discrepancies, cross_reference_sdks
 from api.services.policy_analyzer import extract_policy_signals
 from api.services.policy_fetcher import fetch_policy_text
+from api.services.queue import get_analysis_job_status, get_cached_job_id
 from api.services.scorer import compute_score
-from api.services.tracker_db import cross_reference_sdks
 
 
-async def analyze_app(bundle_id: str, db: AsyncSession) -> AppProfileSchema:
-    """Full analysis pipeline for a single app."""
-    metadata = await fetch_app_metadata(bundle_id)
-    if not metadata:
-        raise ValueError(f"App not found: {bundle_id}")
-
-    # Upsert app profile
+async def _upsert_profile_from_metadata(
+    bundle_id: str, metadata: dict, db: AsyncSession
+) -> AppProfile:
     result = await db.execute(select(AppProfile).where(AppProfile.bundle_id == bundle_id))
     profile = result.scalar_one_or_none()
     if profile is None:
@@ -41,27 +37,97 @@ async def analyze_app(bundle_id: str, db: AsyncSession) -> AppProfileSchema:
     profile.privacy_policy_url = metadata.get("privacy_policy_url")
     profile.apple_id = metadata.get("apple_id")
     await db.flush()
+    return profile
 
-    # Fetch nutrition label
-    nutrition = await fetch_nutrition_label(metadata.get("apple_id", ""))
 
-    # Clear old nutrition labels and insert fresh
+async def _save_nutrition_label(
+    bundle_id: str, nutrition: dict, db: AsyncSession
+) -> NutritionLabel:
     old_labels = await db.execute(
         select(NutritionLabel).where(NutritionLabel.bundle_id == bundle_id)
     )
     for old in old_labels.scalars():
         await db.delete(old)
 
-    nutrition_row = NutritionLabel(
+    row = NutritionLabel(
         bundle_id=bundle_id,
         data_types=nutrition.get("data_types"),
         is_tracking=nutrition.get("is_tracking"),
         tracking_domains=nutrition.get("tracking_domains"),
         declared_sdks=nutrition.get("declared_sdks"),
     )
-    db.add(nutrition_row)
+    db.add(row)
+    await db.flush()
+    return row
 
-    # Fetch and analyze privacy policy
+
+async def _clear_analysis_results(bundle_id: str, db: AsyncSession) -> None:
+    """Clear current analysis artifacts; risk score history is preserved."""
+    for model in (PolicySignal, SdkMatch, Discrepancy):
+        rows = await db.execute(select(model).where(model.bundle_id == bundle_id))
+        for row in rows.scalars():
+            await db.delete(row)
+
+
+async def _load_latest_nutrition(bundle_id: str, db: AsyncSession) -> dict:
+    label_result = await db.execute(
+        select(NutritionLabel)
+        .where(NutritionLabel.bundle_id == bundle_id)
+        .order_by(NutritionLabel.fetched_at.desc())
+        .limit(1)
+    )
+    label = label_result.scalar_one_or_none()
+    if label is None:
+        return _empty_nutrition()
+    return {
+        "data_types": label.data_types or {},
+        "is_tracking": label.is_tracking or False,
+        "tracking_domains": label.tracking_domains or [],
+        "declared_sdks": label.declared_sdks or [],
+    }
+
+
+def _empty_nutrition() -> dict:
+    return {
+        "data_types": {},
+        "is_tracking": False,
+        "tracking_domains": [],
+        "declared_sdks": [],
+    }
+
+
+async def bootstrap_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
+    """
+    Fast phase: fetch App Store metadata and nutrition label.
+    Clears prior scores so clients poll for fresh results.
+    """
+    metadata = await fetch_app_metadata(bundle_id)
+    if not metadata:
+        raise ValueError(f"App not found: {bundle_id}")
+
+    profile = await _upsert_profile_from_metadata(bundle_id, metadata, db)
+    nutrition = await fetch_nutrition_label(metadata.get("apple_id", ""))
+    await _save_nutrition_label(bundle_id, nutrition, db)
+    await _clear_analysis_results(bundle_id, db)
+    await db.flush()
+    return profile
+
+
+async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
+    """
+    Slow phase: policy fetch, Claude NLP, SDK cross-ref, scoring.
+    Intended to run in an RQ worker.
+    """
+    result = await db.execute(select(AppProfile).where(AppProfile.bundle_id == bundle_id))
+    profile = result.scalar_one_or_none()
+    if profile is None:
+        raise ValueError(f"App not bootstrapped: {bundle_id}")
+
+    nutrition = await _load_latest_nutrition(bundle_id, db)
+    if nutrition == _empty_nutrition() and profile.apple_id:
+        nutrition = await fetch_nutrition_label(profile.apple_id)
+        await _save_nutrition_label(bundle_id, nutrition, db)
+
     policy_text = None
     if profile.privacy_policy_url:
         policy_text = await fetch_policy_text(profile.privacy_policy_url)
@@ -74,63 +140,90 @@ async def analyze_app(bundle_id: str, db: AsyncSession) -> AppProfileSchema:
     for old in old_signals.scalars():
         await db.delete(old)
 
-    signal_row = PolicySignal(
-        bundle_id=bundle_id,
-        sells_data=policy_signals.get("sells_data"),
-        named_third_parties=policy_signals.get("named_third_parties"),
-        retention_period=policy_signals.get("retention_period"),
-        has_opt_out=policy_signals.get("has_opt_out"),
-        transfers_internationally=policy_signals.get("transfers_internationally"),
-        red_flags=policy_signals.get("red_flags"),
-        raw_policy_text=policy_text,
+    db.add(
+        PolicySignal(
+            bundle_id=bundle_id,
+            sells_data=policy_signals.get("sells_data"),
+            named_third_parties=policy_signals.get("named_third_parties"),
+            retention_period=policy_signals.get("retention_period"),
+            has_opt_out=policy_signals.get("has_opt_out"),
+            transfers_internationally=policy_signals.get("transfers_internationally"),
+            red_flags=policy_signals.get("red_flags"),
+            raw_policy_text=policy_text,
+        )
     )
-    db.add(signal_row)
 
-    # SDK cross-reference
     sdk_match_dicts = await cross_reference_sdks(
-        nutrition.get("declared_sdks") or [], db
+        nutrition.get("declared_sdks") or [],
+        db,
+        tracking_domains=nutrition.get("tracking_domains"),
     )
 
     old_sdks = await db.execute(select(SdkMatch).where(SdkMatch.bundle_id == bundle_id))
     for old in old_sdks.scalars():
         await db.delete(old)
-
     for match in sdk_match_dicts:
         db.add(SdkMatch(bundle_id=bundle_id, **match))
 
-    # Discrepancies
-    discrepancy_dicts = await check_discrepancies(nutrition, policy_signals)
+    discrepancy_dicts = await check_discrepancies(
+        nutrition, policy_signals, sdk_match_dicts
+    )
 
     old_disc = await db.execute(select(Discrepancy).where(Discrepancy.bundle_id == bundle_id))
     for old in old_disc.scalars():
         await db.delete(old)
-
     for disc in discrepancy_dicts:
         db.add(Discrepancy(bundle_id=bundle_id, **disc))
 
-    # Compute score
     score = compute_score(nutrition, policy_signals, sdk_match_dicts, discrepancy_dicts)
 
-    old_scores = await db.execute(select(RiskScoreModel).where(RiskScoreModel.bundle_id == bundle_id))
-    for old in old_scores.scalars():
-        await db.delete(old)
-
-    score_row = RiskScoreModel(
-        bundle_id=bundle_id,
-        overall_grade=score.overall_grade,
-        overall_score=score.overall_score,
-        collection_score=score.collection_score,
-        sharing_score=score.sharing_score,
-        consistency_score=score.consistency_score,
-        high_risk_sdks=score.high_risk_sdks,
-        sells_data=score.sells_data,
+    db.add(
+        RiskScoreModel(
+            bundle_id=bundle_id,
+            overall_grade=score.overall_grade,
+            overall_score=score.overall_score,
+            collection_score=score.collection_score,
+            sharing_score=score.sharing_score,
+            consistency_score=score.consistency_score,
+            high_risk_sdks=score.high_risk_sdks,
+            sells_data=score.sells_data,
+        )
     )
-    db.add(score_row)
 
     profile.last_analyzed_at = datetime.now(UTC)
     await db.flush()
+    return profile
 
+
+async def analyze_app(bundle_id: str, db: AsyncSession) -> AppProfileSchema:
+    """Full synchronous analysis pipeline."""
+    await bootstrap_app_analysis(bundle_id, db)
+    await finalize_app_analysis(bundle_id, db)
+    result = await db.execute(select(AppProfile).where(AppProfile.bundle_id == bundle_id))
+    profile = result.scalar_one()
     return await build_profile_response(profile, db)
+
+
+async def start_app_analysis(
+    bundle_id: str, db: AsyncSession, *, sync: bool = False
+) -> AppProfileSchema:
+    """Bootstrap analysis and optionally enqueue async finalize."""
+    from api.services.queue import enqueue_analysis, redis_available
+
+    profile = await bootstrap_app_analysis(bundle_id, db)
+    job_id = None
+
+    if sync or not redis_available():
+        await finalize_app_analysis(bundle_id, db)
+        status = "complete"
+    else:
+        job_id = enqueue_analysis(bundle_id)
+        status = "pending"
+
+    response = await build_profile_response(profile, db, job_id=job_id)
+    if status == "pending":
+        response.analysis_status = "pending"
+    return response
 
 
 async def get_app_profile(bundle_id: str, db: AsyncSession) -> AppProfileSchema | None:
@@ -138,11 +231,49 @@ async def get_app_profile(bundle_id: str, db: AsyncSession) -> AppProfileSchema 
     profile = result.scalar_one_or_none()
     if profile is None:
         return None
-    return await build_profile_response(profile, db)
+    job_id = get_cached_job_id(bundle_id)
+    return await build_profile_response(profile, db, job_id=job_id)
 
 
-async def build_profile_response(profile: AppProfile, db: AsyncSession) -> AppProfileSchema:
+async def get_score_history(
+    bundle_id: str, db: AsyncSession, *, limit: int = 30
+) -> list[RiskScoreModel]:
+    result = await db.execute(
+        select(RiskScoreModel)
+        .where(RiskScoreModel.bundle_id == bundle_id)
+        .order_by(RiskScoreModel.computed_at.asc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+
+def _resolve_analysis_status(bundle_id: str, has_score: bool, job_id: str | None) -> str:
+    if has_score:
+        return "complete"
+
+    job_status = get_analysis_job_status(bundle_id)
+    if job_status:
+        rq_status = job_status.get("status")
+        if rq_status in ("queued", "deferred"):
+            return "pending"
+        if rq_status == "started":
+            return "processing"
+        if rq_status == "failed":
+            return "failed"
+
+    if job_id:
+        return "pending"
+    return "pending"
+
+
+async def build_profile_response(
+    profile: AppProfile,
+    db: AsyncSession,
+    *,
+    job_id: str | None = None,
+) -> AppProfileSchema:
     bundle_id = profile.bundle_id
+    job_id = job_id or get_cached_job_id(bundle_id)
 
     score_result = await db.execute(
         select(RiskScoreModel)
@@ -188,6 +319,8 @@ async def build_profile_response(profile: AppProfile, db: AsyncSession) -> AppPr
         SdkMatchSchema,
     )
 
+    analysis_status = _resolve_analysis_status(bundle_id, score is not None, job_id)
+
     return AppProfileSchema(
         bundle_id=profile.bundle_id,
         app_name=profile.app_name,
@@ -202,5 +335,6 @@ async def build_profile_response(profile: AppProfile, db: AsyncSession) -> AppPr
         sdk_matches=[SdkMatchSchema.model_validate(s) for s in sdks],
         discrepancies=[DiscrepancySchema.model_validate(d) for d in discs],
         data_types=data_types,
-        analysis_status="complete" if score else "pending",
+        analysis_status=analysis_status,
+        job_id=job_id,
     )

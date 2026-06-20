@@ -16,8 +16,9 @@ async def nightly_refresh():
 
     async with async_session_factory() as session:
         try:
-            await refresh_tracker_database(session)
+            stats = await refresh_tracker_database(session)
             await session.commit()
+            logger.info("Refreshed tracker database: %s", stats)
         except Exception:
             logger.exception("Failed to refresh tracker database")
             await session.rollback()

@@ -5,9 +5,9 @@ import SwiftData
 struct PrivacyLensApp: App {
     var body: some Scene {
         WindowGroup {
-            AppListView()
+            MainTabView()
                 .environment(AppEnvironment())
         }
-        .modelContainer(for: WatchedApp.self)
+        .modelContainer(for: [WatchedApp.self, GradeAlert.self])
     }
 }

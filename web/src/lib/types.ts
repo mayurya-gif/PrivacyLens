@@ -52,6 +52,7 @@ export interface AppProfile {
   discrepancies: Discrepancy[];
   dataTypes: DataTypeItem[];
   analysisStatus: string;
+  jobId?: string;
 }
 
 export interface SearchResult {

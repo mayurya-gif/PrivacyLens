@@ -5,6 +5,10 @@ struct AppListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \WatchedApp.addedAt, order: .reverse) private var watchedApps: [WatchedApp]
     @State private var viewModel = AppListViewModel()
+    @State private var store = StoreKitManager.shared
+    @State private var showSearch = false
+    @State private var showPaywall = false
+    @State private var paywallReason = ""
 
     var body: some View {
         NavigationStack {
@@ -21,17 +25,34 @@ struct AppListView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(destination: SearchView()) {
+                    Button {
+                        if UsageTracker.shared.canAddToWatchlist(
+                            currentCount: watchedApps.count,
+                            isPremium: store.isPremium
+                        ) {
+                            showSearch = true
+                        } else {
+                            paywallReason =
+                                "Free plan supports up to \(FreemiumConfig.freeWatchlistLimit) watched apps."
+                            showPaywall = true
+                        }
+                    } label: {
                         Image(systemName: "plus")
                             .fontWeight(.semibold)
                     }
                 }
             }
+            .navigationDestination(isPresented: $showSearch) {
+                SearchView()
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView(reason: paywallReason)
+            }
             .task(id: watchedApps.map(\.bundleId)) {
-                await viewModel.loadProfiles(for: watchedApps)
+                await viewModel.loadProfiles(for: watchedApps, modelContext: modelContext, isPremium: store.isPremium)
             }
             .refreshable {
-                await viewModel.loadProfiles(for: watchedApps)
+                await viewModel.loadProfiles(for: watchedApps, modelContext: modelContext, isPremium: store.isPremium)
             }
         }
     }

@@ -44,6 +44,14 @@ Ensure the backend API is running at `http://localhost:8000` (see root README).
 
 Deploy to Vercel and set environment variables to your production API URL.
 
+`vercel.json` includes basic security headers. Set:
+
+| Variable | Description |
+|----------|-------------|
+| `API_URL` | Backend URL for server-side fetches (Railway) |
+| `NEXT_PUBLIC_API_URL` | Backend URL for client-side search/analyze |
+
 ```bash
 npm run build
+vercel
 ```

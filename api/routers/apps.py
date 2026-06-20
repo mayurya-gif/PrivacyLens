@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.config import settings
 from api.database import get_db
-from api.models.schemas import AppProfileSchema
-from api.services.analyzer import analyze_app, get_app_profile
+from api.errors import AnalysisError, AppNotFoundError
+from api.middleware.rate_limit import limiter
+from api.models.schemas import AnalysisStatusSchema, AppProfileSchema
+from api.services.analyzer import get_app_profile, start_app_analysis
+from api.services.queue import get_analysis_job_status
 
 router = APIRouter(prefix="/apps", tags=["apps"])
 
@@ -19,13 +23,44 @@ class AnalyzeBody(BaseModel):
 async def get_app(bundle_id: str, db: AsyncSession = Depends(get_db)):
     profile = await get_app_profile(bundle_id, db)
     if profile is None:
-        raise HTTPException(status_code=404, detail=f"App not found: {bundle_id}")
+        raise AppNotFoundError(bundle_id)
     return profile
 
 
+@router.get("/{bundle_id}/status", response_model=AnalysisStatusSchema)
+async def get_analysis_status(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    profile = await get_app_profile(bundle_id, db)
+    if profile is None:
+        raise AppNotFoundError(bundle_id)
+
+    job_status = get_analysis_job_status(bundle_id)
+    if job_status:
+        return AnalysisStatusSchema(
+            bundle_id=bundle_id,
+            job_id=job_status.get("jobId"),
+            status=job_status.get("status", "unknown"),
+            error=job_status.get("error"),
+        )
+
+    return AnalysisStatusSchema(
+        bundle_id=bundle_id,
+        job_id=profile.job_id,
+        status=profile.analysis_status,
+    )
+
+
 @router.post("/analyze", response_model=AppProfileSchema)
-async def analyze(body: AnalyzeBody, db: AsyncSession = Depends(get_db)):
+@limiter.limit(settings.rate_limit_analyze)
+async def analyze(
+    request: Request,
+    body: AnalyzeBody,
+    sync: bool = Query(default=False, description="Run full analysis inline (skip job queue)"),
+    db: AsyncSession = Depends(get_db),
+):
     try:
-        return await analyze_app(body.bundle_id, db)
+        return await start_app_analysis(body.bundle_id, db, sync=sync)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        msg = str(e)
+        if msg.startswith("App not found"):
+            raise AppNotFoundError(body.bundle_id) from e
+        raise AnalysisError(msg) from e

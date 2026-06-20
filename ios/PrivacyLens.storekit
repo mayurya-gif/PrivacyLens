@@ -1,0 +1,63 @@
+{
+  "identifier" : "PrivacyLensStoreKit",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      }
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "privacylens-pro",
+      "localizations" : [
+
+      ],
+      "name" : "PrivacyLens Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "privacylens-pro-monthly",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlimited analyses, alerts, and score history",
+              "displayName" : "PrivacyLens Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.privacylens.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "PrivacyLens Pro Monthly",
+          "subscriptionGroupID" : "privacylens-pro",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

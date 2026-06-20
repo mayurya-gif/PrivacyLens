@@ -33,17 +33,29 @@ Native SwiftUI app for iOS 17+.
 ## Architecture
 
 - `@Observable` view models (no Combine)
-- SwiftData for watchlist persistence
+- SwiftData for watchlist + grade alerts
+- StoreKit 2 freemium gate (`StoreKitManager`, `PaywallView`)
+- Swift Charts for score history
 - `APIClient` actor for async network calls
 - `GradeRingView` — signature three-arc privacy grade visualization
+
+## StoreKit setup
+
+1. In Xcode: **Product → Scheme → Edit Scheme → Run → Options**
+2. Set **StoreKit Configuration** to `PrivacyLens.storekit`
+3. Product ID: `com.privacylens.pro.monthly` ($4.99/mo)
+
+Free tier limits: 5 analyses/day, 5 watchlist apps. Pro unlocks unlimited usage + grade alerts.
 
 ## Key screens
 
 | Screen | File |
 |--------|------|
+| Main tabs | `App/MainTabView.swift` |
 | Watchlist | `Features/AppList/AppListView.swift` |
 | Search | `Features/Search/SearchView.swift` |
 | Detail | `Features/AppDetail/AppDetailView.swift` |
+| Paywall | `Features/Premium/PaywallView.swift` |
 | Alerts | `Features/Alerts/AlertsView.swift` |
 
 ## Disclaimer

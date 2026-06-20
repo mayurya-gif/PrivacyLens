@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftData
 
 @Observable
 final class AppListViewModel {
@@ -7,14 +8,25 @@ final class AppListViewModel {
     var isLoading = false
     var errorMessage: String?
 
-    func loadProfiles(for watched: [WatchedApp]) async {
+    func loadProfiles(
+        for watched: [WatchedApp],
+        modelContext: ModelContext,
+        isPremium: Bool
+    ) async {
         isLoading = true
         defer { isLoading = false }
+
         var loaded: [AppProfile] = []
         for item in watched {
             do {
                 let profile = try await APIClient.shared.getAppProfile(bundleId: item.bundleId)
                 loaded.append(profile)
+                await recordGradeChangeIfNeeded(
+                    profile: profile,
+                    watched: item,
+                    modelContext: modelContext,
+                    isPremium: isPremium
+                )
             } catch {
                 loaded.append(AppProfile(
                     bundleId: item.bundleId,
@@ -30,10 +42,34 @@ final class AppListViewModel {
                     sdkMatches: nil,
                     discrepancies: nil,
                     dataTypes: nil,
-                    analysisStatus: "pending"
+                    analysisStatus: nil,
+                    jobId: nil
                 ))
             }
         }
         apps = loaded
+    }
+
+    @MainActor
+    private func recordGradeChangeIfNeeded(
+        profile: AppProfile,
+        watched: WatchedApp,
+        modelContext: ModelContext,
+        isPremium: Bool
+    ) async {
+        guard isPremium, let newGrade = profile.riskScore?.overallGrade else { return }
+
+        if let previous = watched.lastKnownGrade, previous != newGrade {
+            let alert = GradeAlert(
+                bundleId: profile.bundleId,
+                appName: profile.appName,
+                previousGrade: previous,
+                newGrade: newGrade
+            )
+            modelContext.insert(alert)
+        }
+
+        watched.lastKnownGrade = newGrade
+        try? modelContext.save()
     }
 }

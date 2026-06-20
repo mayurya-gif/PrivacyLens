@@ -14,6 +14,14 @@ enum Endpoints {
         baseURL.appendingPathComponent("apps/analyze")
     }
 
+    static func analysisStatus(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/status")
+    }
+
+    static func scoreHistory(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/scores/history")
+    }
+
     static func appProfile(bundleId: String) -> URL {
         baseURL.appendingPathComponent("apps/\(bundleId)")
     }
