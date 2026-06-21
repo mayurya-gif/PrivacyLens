@@ -7,7 +7,8 @@ import { GradeRing } from "@/components/GradeRing";
 import { SearchBar } from "@/components/SearchBar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { getClientApiUrl } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { resolveAppProfile } from "@/lib/resolve-app-profile";
 import type { AppProfile, SearchResult } from "@/lib/types";
 import { gradeColor, verdictText } from "@/lib/utils";
 
@@ -19,19 +20,11 @@ function CompareContent() {
   const [loadingB, setLoadingB] = useState(false);
 
   const fetchProfile = useCallback(async (bundleId: string): Promise<AppProfile> => {
-    const base = getClientApiUrl();
-    let res = await fetch(`${base}/apps/${encodeURIComponent(bundleId)}`);
-    if (res.ok) {
-      const profile = (await res.json()) as AppProfile;
-      if (profile.riskScore) return profile;
+    const profile = await resolveAppProfile(bundleId);
+    if (!profile) {
+      throw new ApiError("App not found");
     }
-    res = await fetch(`${base}/apps/analyze`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bundleId }),
-    });
-    if (!res.ok) throw new Error("Failed to load app");
-    return res.json() as Promise<AppProfile>;
+    return profile;
   }, []);
 
   const loadApp = useCallback(

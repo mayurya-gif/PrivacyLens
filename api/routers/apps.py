@@ -7,7 +7,7 @@ from api.database import get_db
 from api.errors import AnalysisError, AppNotFoundError
 from api.middleware.rate_limit import limiter
 from api.models.schemas import AnalysisStatusSchema, AppProfileSchema
-from api.services.analyzer import get_app_profile, start_app_analysis
+from api.services.analyzer import get_app_profile, schedule_background_finalize, start_app_analysis
 from api.services.queue import get_analysis_job_status
 
 router = APIRouter(prefix="/apps", tags=["apps"])
@@ -58,7 +58,11 @@ async def analyze(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await start_app_analysis(body.bundle_id, db, sync=sync)
+        profile, defer_finalize = await start_app_analysis(body.bundle_id, db, sync=sync)
+        if defer_finalize:
+            await db.commit()
+            await schedule_background_finalize(body.bundle_id)
+        return profile
     except ValueError as e:
         msg = str(e)
         if msg.startswith("App not found"):

@@ -1,0 +1,16 @@
+{
+  "name": "privacylens",
+  "private": true,
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "setup:api": "bash scripts/setup-api.sh",
+    "dev:deps": "bash scripts/start-deps.sh",
+    "dev:api": "bash scripts/run-api.sh",
+    "dev:full": "bash scripts/start-deps.sh && bash scripts/run-api.sh",
+    "stop:api": "bash scripts/stop-api.sh",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "start:web": "npm --prefix web run start",
+    "lint:web": "npm --prefix web run lint"
+  }
+}

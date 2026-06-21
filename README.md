@@ -24,10 +24,57 @@ alembic upgrade head
 
 ### Local development (without Docker)
 
-1. Start PostgreSQL and Redis locally
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`
-3. `alembic upgrade head`
-4. `uvicorn api.main:app --reload`
+Run these from the **repo root** (`PrivacyLens/`), not from `web/`.
+
+**First-time setup:**
+
+```bash
+npm run setup:api
+cp .env.example .env
+alembic upgrade head
+```
+
+**Start the API** (auto-starts Postgres + Redis via Docker if needed):
+
+```bash
+npm run dev:api
+```
+
+Or start dependencies first, then the API:
+
+```bash
+npm run dev:deps   # Docker: Postgres + Redis + migrations
+npm run dev:api
+```
+
+One-shot:
+
+```bash
+npm run dev:full
+```
+
+Equivalent manual command from repo root:
+
+```bash
+source .venv/bin/activate
+uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Requires PostgreSQL and Redis. **Without Docker**, dependencies are installed via Homebrew:
+
+```bash
+npm run dev:deps   # brew install + start postgresql@16 and redis
+npm run dev:api
+```
+
+With Docker Desktop, `dev:deps` uses Docker instead.
+
+If you see `Address already in use` on port 8000, a previous API process is still running:
+
+```bash
+npm run stop:api
+npm run dev:api
+```
 
 ### API endpoints
 
@@ -91,14 +138,20 @@ See `.env.example` for required variables.
 
 ## Phase 3 checkpoint — Web dashboard
 
+From the repo root (starts **API + worker + web** together):
+
 ```bash
-cd web
-cp .env.local.example .env.local
-npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Requires the backend API running at `http://localhost:8000`.
+Open `http://localhost:3000`.
+
+Or run separately:
+
+```bash
+npm run dev:api    # terminal 1 — API + worker
+npm run dev:web    # terminal 2 — web only (needs API running)
+```
 
 | Route | Description |
 |-------|-------------|
@@ -159,6 +212,15 @@ cd web && vercel
 ```
 
 Set `API_URL` and `NEXT_PUBLIC_API_URL` to your Railway API URL.
+
+### Quick run (all services)
+
+From the repo root:
+
+```bash
+npm run dev:deps   # once: Postgres + Redis
+npm run dev        # API + worker + web
+```
 
 ## Phase 6 checkpoint — Premium + score history
 

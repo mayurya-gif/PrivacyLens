@@ -1,3 +1,6 @@
+import time
+from dataclasses import dataclass
+
 import httpx
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +12,18 @@ DDG_APP_TDS_URL = (
     "https://raw.githubusercontent.com/duckduckgo/tracker-blocklists/main/app/android-tds.json"
 )
 DDG_WEB_TDS_URL = "https://staticcdn.duckduckgo.com/trackerblocking/v2.1/tds.json"
+
+TRACKER_CACHE_TTL_SECONDS = 300
+
+
+@dataclass
+class TrackerIndex:
+    trackers: list[TrackerEntry]
+    by_name: dict[str, TrackerEntry]
+    by_domain: dict[str, TrackerEntry]
+
+
+_tracker_cache: tuple[TrackerIndex, float] | None = None
 
 
 def categorize(categories: list[str]) -> str:
@@ -220,6 +235,7 @@ async def refresh_tracker_database(db: AsyncSession) -> dict[str, int]:
     exodus_created = await _refresh_exodus(db)
     ddg_app_created = await _refresh_ddg_app_packages(db)
     ddg_web_created = await _refresh_ddg_web_domains(db)
+    invalidate_tracker_cache()
 
     return {
         "exodus_created": exodus_created,
@@ -232,3 +248,42 @@ async def refresh_tracker_database(db: AsyncSession) -> dict[str, int]:
 async def load_all_trackers(db: AsyncSession) -> list[TrackerEntry]:
     result = await db.execute(select(TrackerEntry))
     return list(result.scalars().all())
+
+
+def _normalize_tracker_key(value: str) -> str:
+    return value.lower().strip().replace("_", "").replace("-", "").replace(".", "")
+
+
+def _build_tracker_index(trackers: list[TrackerEntry]) -> TrackerIndex:
+    by_name: dict[str, TrackerEntry] = {}
+    by_domain: dict[str, TrackerEntry] = {}
+
+    for tracker in trackers:
+        keys = {tracker.name, tracker.code_signature or "", *(tracker.aliases or [])}
+        for key in keys:
+            normalized = _normalize_tracker_key(key)
+            if normalized:
+                by_name.setdefault(normalized, tracker)
+
+        for domain in tracker.domains or []:
+            by_domain[domain.lower()] = tracker
+
+    return TrackerIndex(trackers=trackers, by_name=by_name, by_domain=by_domain)
+
+
+async def load_trackers_indexed(db: AsyncSession) -> TrackerIndex:
+    global _tracker_cache
+
+    now = time.monotonic()
+    if _tracker_cache and now - _tracker_cache[1] < TRACKER_CACHE_TTL_SECONDS:
+        return _tracker_cache[0]
+
+    trackers = await load_all_trackers(db)
+    index = _build_tracker_index(trackers)
+    _tracker_cache = (index, now)
+    return index
+
+
+def invalidate_tracker_cache() -> None:
+    global _tracker_cache
+    _tracker_cache = None

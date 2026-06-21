@@ -31,16 +31,22 @@ async def lifespan(app: FastAPI):
     from api.models.app_profile import TrackerEntry
     from api.services.tracker_db import refresh_tracker_database
 
-    async with async_session_factory() as session:
-        count_result = await session.execute(select(func.count()).select_from(TrackerEntry))
-        count = count_result.scalar() or 0
-        if count == 0:
-            try:
-                stats = await refresh_tracker_database(session)
-                await session.commit()
-                logger.info("Loaded trackers on startup: %s", stats)
-            except Exception:
-                logger.warning("Could not load tracker database on startup", exc_info=True)
+    try:
+        async with async_session_factory() as session:
+            count_result = await session.execute(select(func.count()).select_from(TrackerEntry))
+            count = count_result.scalar() or 0
+            if count == 0:
+                try:
+                    stats = await refresh_tracker_database(session)
+                    await session.commit()
+                    logger.info("Loaded trackers on startup: %s", stats)
+                except Exception:
+                    logger.warning("Could not load tracker database on startup", exc_info=True)
+    except Exception:
+        logger.warning(
+            "Database unavailable on startup — API running in degraded mode. "
+            "Run: npm run dev:deps"
+        )
 
     scheduler.add_job(nightly_refresh, "cron", hour=3, minute=0, id="nightly_refresh")
     scheduler.start()

@@ -2,7 +2,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models.app_profile import TrackerEntry
-from api.services.tracker_db import load_all_trackers
+from api.services.tracker_db import load_trackers_indexed
 
 
 def _normalize(value: str) -> str:
@@ -63,20 +63,23 @@ async def cross_reference_sdks(
     if not declared_sdks and not tracking_domains:
         return []
 
-    trackers = await load_all_trackers(db)
-    if not trackers:
+    index = await load_trackers_indexed(db)
+    if not index.trackers:
         return []
 
     matches: list[dict] = []
     seen: set[str] = set()
 
     for sdk_name in declared_sdks:
-        tracker = _best_tracker_match(sdk_name, trackers)
+        tracker = _best_tracker_match(sdk_name, index.trackers)
         if tracker is None:
-            result = await db.execute(
-                select(TrackerEntry).where(TrackerEntry.name.ilike(f"%{sdk_name}%"))
-            )
-            tracker = result.scalars().first()
+            normalized = _normalize(sdk_name)
+            tracker = index.by_name.get(normalized)
+            if tracker is None and len(sdk_name) >= 3:
+                result = await db.execute(
+                    select(TrackerEntry).where(TrackerEntry.name.ilike(f"%{sdk_name}%"))
+                )
+                tracker = result.scalars().first()
 
         if tracker is None:
             continue
@@ -97,17 +100,19 @@ async def cross_reference_sdks(
 
     for domain in tracking_domains or []:
         domain_lower = domain.lower()
-        result = await db.execute(
-            select(TrackerEntry).where(
-                or_(
-                    TrackerEntry.domains.any(domain_lower),
-                    TrackerEntry.name.ilike(f"%{domain_lower.split('.')[0]}%"),
+        tracker = index.by_domain.get(domain_lower)
+        if tracker is None:
+            result = await db.execute(
+                select(TrackerEntry).where(
+                    or_(
+                        TrackerEntry.domains.any(domain_lower),
+                        TrackerEntry.name.ilike(f"%{domain_lower.split('.')[0]}%"),
+                    )
                 )
             )
-        )
-        tracker = result.scalars().first()
+            tracker = result.scalars().first()
         if tracker is None:
-            tracker = _best_tracker_match(domain, trackers, min_score=0.85)
+            tracker = _best_tracker_match(domain, index.trackers, min_score=0.85)
 
         if tracker is None:
             continue

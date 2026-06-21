@@ -1,8 +1,12 @@
+import asyncio
+import logging
 from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.database import async_session_factory
+from api.config import settings
 from api.models.app_profile import (
     AppProfile,
     Discrepancy,
@@ -16,8 +20,17 @@ from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
 from api.services.consistency import check_discrepancies, cross_reference_sdks
 from api.services.policy_analyzer import extract_policy_signals
 from api.services.policy_fetcher import fetch_policy_text
-from api.services.queue import get_analysis_job_status, get_cached_job_id
+from api.services.queue import (
+    enqueue_analysis,
+    get_analysis_job_status,
+    get_cached_job_id,
+    clear_cached_job_id,
+    redis_available,
+    worker_available,
+)
 from api.services.scorer import compute_score
+
+logger = logging.getLogger(__name__)
 
 
 async def _upsert_profile_from_metadata(
@@ -190,7 +203,7 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
         )
     )
 
-    profile.last_analyzed_at = datetime.now(UTC)
+    profile.last_analyzed_at = datetime.now(UTC).replace(tzinfo=None)
     await db.flush()
     return profile
 
@@ -204,26 +217,53 @@ async def analyze_app(bundle_id: str, db: AsyncSession) -> AppProfileSchema:
     return await build_profile_response(profile, db)
 
 
+async def schedule_background_finalize(bundle_id: str) -> None:
+    """Run finalize in-process after the current request commits bootstrap data."""
+    asyncio.create_task(run_background_finalize(bundle_id))
+
+
+async def run_background_finalize(bundle_id: str) -> None:
+    """Run finalize phase in-process when no RQ worker is available."""
+    async with async_session_factory() as session:
+        try:
+            await finalize_app_analysis(bundle_id, session)
+            await session.commit()
+            clear_cached_job_id(bundle_id)
+            logger.info("Background analysis complete: %s", bundle_id)
+        except Exception:
+            await session.rollback()
+            logger.exception("Background analysis failed: %s", bundle_id)
+            raise
+
+
 async def start_app_analysis(
     bundle_id: str, db: AsyncSession, *, sync: bool = False
-) -> AppProfileSchema:
-    """Bootstrap analysis and optionally enqueue async finalize."""
-    from api.services.queue import enqueue_analysis, redis_available
-
+) -> tuple[AppProfileSchema, bool]:
+    """
+    Bootstrap analysis and schedule finalize.
+    Returns (profile, defer_finalize) where defer_finalize means the caller
+    should run finalize via FastAPI BackgroundTasks.
+    """
     profile = await bootstrap_app_analysis(bundle_id, db)
     job_id = None
+    defer_finalize = False
 
-    if sync or not redis_available():
+    if sync:
         await finalize_app_analysis(bundle_id, db)
-        status = "complete"
-    else:
+    elif settings.environment == "development":
+        # Avoid RQ fork crashes on macOS during local development.
+        clear_cached_job_id(bundle_id)
+        defer_finalize = True
+    elif redis_available() and worker_available():
         job_id = enqueue_analysis(bundle_id)
-        status = "pending"
+    else:
+        clear_cached_job_id(bundle_id)
+        defer_finalize = True
 
     response = await build_profile_response(profile, db, job_id=job_id)
-    if status == "pending":
+    if defer_finalize or job_id:
         response.analysis_status = "pending"
-    return response
+    return response, defer_finalize
 
 
 async def get_app_profile(bundle_id: str, db: AsyncSession) -> AppProfileSchema | None:

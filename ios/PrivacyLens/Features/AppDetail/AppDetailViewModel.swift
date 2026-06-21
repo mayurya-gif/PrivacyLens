@@ -9,6 +9,7 @@ final class AppDetailViewModel {
     var sdkMatches: [SdkMatch] = []
     var dataTypes: [DataTypeItem] = []
     var criticalFlags: [Discrepancy] = []
+    var discrepancies: [Discrepancy] = []
     var scoreHistory: [RiskScoreHistoryEntry] = []
     var isLoading = false
     var errorMessage: String?
@@ -20,6 +21,7 @@ final class AppDetailViewModel {
         self.sdkMatches = app.sdkMatches ?? []
         self.dataTypes = app.dataTypes ?? []
         self.criticalFlags = (app.discrepancies ?? []).filter { $0.severity == "critical" }
+        self.discrepancies = app.discrepancies ?? []
     }
 
     func load() async {
@@ -57,5 +59,6 @@ final class AppDetailViewModel {
         sdkMatches = profile.sdkMatches ?? []
         dataTypes = profile.dataTypes ?? []
         criticalFlags = (profile.discrepancies ?? []).filter { $0.severity == "critical" }
+        discrepancies = profile.discrepancies ?? []
     }
 }

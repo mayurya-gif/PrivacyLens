@@ -3,6 +3,7 @@ import SwiftUI
 struct AppDetailView: View {
     let app: AppProfile
     @State private var viewModel: AppDetailViewModel
+    @State private var activeInsight: KpiInsight?
 
     init(app: AppProfile) {
         self.app = app
@@ -37,6 +38,20 @@ struct AppDetailView: View {
         .navigationTitle(app.appName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
+        .sheet(item: $activeInsight) { insight in
+            KpiInsightSheet(insight: insight)
+        }
+    }
+
+    private var kpiInsights: [KpiKind: KpiInsight] {
+        guard let score = viewModel.riskScore else { return [:] }
+        return KpiInsightBuilder.build(
+            score: score,
+            policySignals: viewModel.policySignals,
+            sdkMatches: viewModel.sdkMatches,
+            discrepancies: viewModel.discrepancies,
+            dataTypes: viewModel.dataTypes
+        )
     }
 
     private var heroSection: some View {
@@ -58,14 +73,49 @@ struct AppDetailView: View {
     private var arcBreakdownSection: some View {
         CardSection(title: "What this score means") {
             if let score = viewModel.riskScore {
-                ArcRow(label: "Data collected", value: score.collectionScore,
-                       color: DS.collectionColor, description: collectionDescription(score))
+                ArcRow(
+                    label: "Data collected",
+                    value: score.collectionScore,
+                    color: DS.collectionColor,
+                    description: collectionDescription(score),
+                    onInfo: { activeInsight = kpiInsights[.dataCollected] }
+                )
                 Divider().padding(.leading, 16)
-                ArcRow(label: "Shared with others", value: score.sharingScore,
-                       color: DS.sharingColor, description: sharingDescription(score))
+                ArcRow(
+                    label: "Shared with others",
+                    value: score.sharingScore,
+                    color: DS.sharingColor,
+                    description: sharingDescription(score),
+                    onInfo: { activeInsight = kpiInsights[.sharing] }
+                )
                 Divider().padding(.leading, 16)
-                ArcRow(label: "Policy transparency", value: score.consistencyScore,
-                       color: DS.consistencyColor, description: consistencyDescription(score))
+                ArcRow(
+                    label: "Policy transparency",
+                    value: score.consistencyScore,
+                    color: DS.consistencyColor,
+                    description: consistencyDescription(score),
+                    onInfo: { activeInsight = kpiInsights[.transparency] }
+                )
+                Divider().padding(.leading, 16)
+                MetricRow(
+                    label: "High-risk trackers",
+                    value: String(score.highRiskSdks),
+                    description: score.highRiskSdks == 0
+                        ? "No high-risk trackers matched"
+                        : "\(score.highRiskSdks) advertising or fingerprinting SDK\(score.highRiskSdks == 1 ? "" : "s")",
+                    isRisk: score.highRiskSdks > 0,
+                    onInfo: { activeInsight = kpiInsights[.highRiskTrackers] }
+                )
+                Divider().padding(.leading, 16)
+                MetricRow(
+                    label: "Sells data",
+                    value: score.sellsData ? "Yes" : "No",
+                    description: score.sellsData
+                        ? "Policy discloses data sale"
+                        : "No sale language found in policy",
+                    isRisk: score.sellsData,
+                    onInfo: { activeInsight = kpiInsights[.sellsData] }
+                )
             }
         }
     }
@@ -192,12 +242,22 @@ struct ArcRow: View {
     let value: Double
     let color: Color
     let description: String
+    let onInfo: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
             Circle().fill(color).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(DS.titleFont)
+                HStack(spacing: 6) {
+                    Text(label).font(DS.titleFont)
+                    Button(action: onInfo) {
+                        Image(systemName: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More about \(label)")
+                }
                 Text(description).font(DS.captionFont).foregroundStyle(.secondary)
             }
             Spacer()
@@ -205,6 +265,96 @@ struct ArcRow: View {
                 .font(DS.monoFont).foregroundStyle(.secondary)
         }
         .padding(DS.cardPadding)
+    }
+}
+
+struct MetricRow: View {
+    let label: String
+    let value: String
+    let description: String
+    let isRisk: Bool
+    let onInfo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(label).font(DS.titleFont)
+                    Button(action: onInfo) {
+                        Image(systemName: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More about \(label)")
+                }
+                Text(description).font(DS.captionFont).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(value)
+                .font(DS.monoFont)
+                .foregroundStyle(isRisk ? DS.gradeColor("F") : .secondary)
+        }
+        .padding(DS.cardPadding)
+    }
+}
+
+struct KpiInsightSheet: View {
+    let insight: KpiInsight
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(insight.summary)
+                        .font(DS.bodyFont)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(insight.bullets, id: \.self) { bullet in
+                            HStack(alignment: .top, spacing: 8) {
+                                Circle()
+                                    .fill(Color.secondary.opacity(0.5))
+                                    .frame(width: 6, height: 6)
+                                    .padding(.top, 6)
+                                Text(bullet)
+                                    .font(DS.bodyFont)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("FOR THIS APP")
+                            .font(DS.captionFont)
+                            .foregroundStyle(.secondary)
+                        ForEach(insight.details) { detail in
+                            HStack(alignment: .top) {
+                                Text(detail.label)
+                                    .font(DS.captionFont)
+                                    .foregroundStyle(.secondary)
+                                Spacer(minLength: 12)
+                                Text(detail.value)
+                                    .font(DS.bodyFont.weight(.medium))
+                                    .multilineTextAlignment(.trailing)
+                            }
+                        }
+                    }
+                    .padding(DS.cardPadding)
+                    .background(Color(.tertiarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+                }
+                .padding(DS.pagePadding)
+            }
+            .navigationTitle(insight.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
 

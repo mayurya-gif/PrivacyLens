@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { GradeRing } from "@/components/GradeRing";
-import { ArcCard } from "@/components/ArcCard";
+import { ScoreBreakdown } from "@/components/ScoreBreakdown";
 import { TrackerTable } from "@/components/TrackerTable";
 import { PolicyFlags } from "@/components/PolicyFlags";
 import { AnalyzeButton } from "@/components/SearchBar";
@@ -10,7 +10,8 @@ import { AnalysisPending } from "@/components/AnalysisPending";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScoreHistoryChart } from "@/components/ScoreHistoryChart";
-import { analyzeApp, getAppProfile, getScoreHistory } from "@/lib/api";
+import { getScoreHistory } from "@/lib/api";
+import { resolveAppProfile } from "@/lib/resolve-app-profile";
 import { verdictText } from "@/lib/utils";
 
 interface PageProps {
@@ -19,35 +20,25 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps) {
   const { bundleId } = await params;
-  try {
-    const profile = await getAppProfile(bundleId);
-    const grade = profile.riskScore?.overallGrade ?? "?";
-    return {
-      title: `${profile.appName} — Grade ${grade} | PrivacyLens`,
-      description: verdictText(grade),
-    };
-  } catch {
+  const decodedId = decodeURIComponent(bundleId);
+  const profile = await resolveAppProfile(decodedId);
+  if (!profile) {
     return { title: "App not found | PrivacyLens" };
   }
+  const grade = profile.riskScore?.overallGrade ?? "?";
+  return {
+    title: `${profile.appName} — Grade ${grade} | PrivacyLens`,
+    description: verdictText(grade),
+  };
 }
 
 export default async function AppDetailPage({ params }: PageProps) {
   const { bundleId } = await params;
   const decodedId = decodeURIComponent(bundleId);
 
-  let profile;
-  try {
-    profile = await getAppProfile(decodedId);
-  } catch {
+  const profile = await resolveAppProfile(decodedId);
+  if (!profile) {
     notFound();
-  }
-
-  if (!profile.riskScore && profile.analysisStatus !== "complete") {
-    try {
-      profile = await analyzeApp(decodedId);
-    } catch {
-      // Show partial profile
-    }
   }
 
   const score = profile.riskScore;
@@ -55,7 +46,11 @@ export default async function AppDetailPage({ params }: PageProps) {
     !score &&
     (profile.analysisStatus === "pending" ||
       profile.analysisStatus === "started" ||
+      profile.analysisStatus === "processing" ||
       profile.analysisStatus === "queued");
+
+  const needsBackend =
+    profile.analysisStatus === "not_started" && !score;
 
   let scoreHistory: Awaited<ReturnType<typeof getScoreHistory>> = [];
   if (score) {
@@ -110,11 +105,7 @@ export default async function AppDetailPage({ params }: PageProps) {
             {verdictText(score.overallGrade)}
           </p>
 
-          <section className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <ArcCard label="Data collected" score={score.collectionScore} color="red" />
-            <ArcCard label="Shared with others" score={score.sharingScore} color="amber" />
-            <ArcCard label="Policy transparency" score={score.consistencyScore} color="green" />
-          </section>
+          <ScoreBreakdown profile={profile} />
 
           <div className="space-y-8">
             <ScoreHistoryChart history={scoreHistory} />
@@ -146,7 +137,9 @@ export default async function AppDetailPage({ params }: PageProps) {
       ) : (
         <div className="rounded-2xl bg-zinc-50 p-8 text-center dark:bg-zinc-900/50">
           <p className="text-zinc-600 dark:text-zinc-400">
-            This app hasn&apos;t been analyzed yet.
+            {needsBackend
+              ? "App Store metadata loaded. Start the PrivacyLens backend to run a full privacy analysis."
+              : "This app hasn't been analyzed yet."}
           </p>
           <div className="mt-4">
             <AnalyzeButton bundleId={decodedId} />

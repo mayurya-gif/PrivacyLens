@@ -1,22 +1,64 @@
 import type { AppProfile, RiskScore, SearchResult } from "./types";
+import {
+  ANALYSIS_POLL_INTERVAL_MS,
+  ANALYSIS_POLL_MAX_ATTEMPTS,
+  isAnalysisComplete,
+  isAnalysisFailed,
+  waitForAnalysisPoll,
+} from "./polling";
 
-const API_URL = process.env.API_URL ?? "http://localhost:8000";
+function getBaseUrl(): string {
+  if (typeof window === "undefined") {
+    return process.env.API_URL ?? "http://127.0.0.1:8000";
+  }
+  return process.env.NEXT_PUBLIC_API_URL ?? "/api";
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 
 async function fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
-    next: init?.cache === "no-store" ? undefined : { revalidate: 300 },
-  });
+  const isServer = typeof window === "undefined";
 
-  if (!res.ok) {
-    throw new Error(`API error ${res.status}: ${path}`);
+  try {
+    const res = await fetch(`${getBaseUrl()}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+      ...(isServer && init?.cache !== "no-store" ? { next: { revalidate: 300 } } : {}),
+    });
+
+    const bodyText = await res.text();
+
+    if (!res.ok) {
+      let message = `API error ${res.status}: ${path}`;
+      try {
+        const body = JSON.parse(bodyText) as { message?: string };
+        if (body.message) message = body.message;
+      } catch {
+        // ignore non-json bodies
+      }
+      throw new ApiError(message, res.status);
+    }
+
+    return JSON.parse(bodyText) as T;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    throw new ApiError(
+      "PrivacyLens backend is not running. From the repo root run: npm run dev (or npm run dev:api in a separate terminal)"
+    );
   }
-
-  return res.json() as Promise<T>;
 }
 
 export async function getAppProfile(bundleId: string): Promise<AppProfile> {
@@ -47,20 +89,20 @@ export async function getAnalysisStatus(bundleId: string): Promise<{
 
 export async function pollUntilComplete(
   bundleId: string,
-  maxAttempts = 30,
-  intervalMs = 2000
+  maxAttempts = ANALYSIS_POLL_MAX_ATTEMPTS,
+  intervalMs = ANALYSIS_POLL_INTERVAL_MS
 ): Promise<AppProfile> {
   for (let i = 0; i < maxAttempts; i++) {
     const profile = await getAppProfile(bundleId);
-    if (profile.analysisStatus === "complete") {
+    if (isAnalysisComplete(profile)) {
       return profile;
     }
-    if (profile.analysisStatus === "failed") {
-      throw new Error("Analysis failed");
+    if (isAnalysisFailed(profile.analysisStatus)) {
+      throw new ApiError("Analysis failed");
     }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await waitForAnalysisPoll(intervalMs);
   }
-  throw new Error("Analysis timed out");
+  throw new ApiError("Analysis timed out");
 }
 
 export async function getScoreHistory(bundleId: string): Promise<RiskScore[]> {
@@ -77,6 +119,7 @@ export async function searchApps(query: string): Promise<SearchResult[]> {
   );
 }
 
+/** @deprecated Use relative `/api` via searchApps() — kept for legacy call sites */
 export function getClientApiUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  return getBaseUrl();
 }

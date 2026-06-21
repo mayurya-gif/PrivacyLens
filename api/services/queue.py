@@ -20,6 +20,13 @@ def _job_cache_key(bundle_id: str) -> str:
     return f"{JOB_KEY_PREFIX}{bundle_id}"
 
 
+def clear_cached_job_id(bundle_id: str) -> None:
+    try:
+        get_redis().delete(_job_cache_key(bundle_id))
+    except RedisError:
+        pass
+
+
 def enqueue_analysis(bundle_id: str) -> str:
     """Enqueue policy analysis job. Returns RQ job ID."""
     from rq import Queue
@@ -78,4 +85,23 @@ def redis_available() -> bool:
     try:
         return bool(get_redis().ping())
     except RedisError:
+        return False
+
+
+def worker_available() -> bool:
+    """True when at least one RQ worker is listening on the analysis queue."""
+    if not redis_available():
+        return False
+
+    try:
+        from rq import Worker
+
+        redis_conn = get_redis()
+        for worker in Worker.all(connection=redis_conn):
+            queue_names = {q.name for q in worker.queues}
+            if ANALYSIS_QUEUE in queue_names:
+                return True
+        return False
+    except Exception:
+        logger.debug("Could not detect RQ workers", exc_info=True)
         return False

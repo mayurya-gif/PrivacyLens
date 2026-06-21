@@ -1,5 +1,13 @@
+import asyncio
+import logging
+
 import httpx
 import trafilatura
+
+logger = logging.getLogger(__name__)
+
+FETCH_TIMEOUT_SECONDS = 15
+MAX_HTML_BYTES = 1_500_000
 
 
 async def fetch_policy_text(url: str) -> str | None:
@@ -9,7 +17,7 @@ async def fetch_policy_text(url: str) -> str | None:
 
     try:
         async with httpx.AsyncClient(
-            timeout=30,
+            timeout=FETCH_TIMEOUT_SECONDS,
             follow_redirects=True,
             headers={
                 "User-Agent": (
@@ -20,14 +28,19 @@ async def fetch_policy_text(url: str) -> str | None:
         ) as client:
             resp = await client.get(url)
             resp.raise_for_status()
-            html = resp.text
-    except httpx.HTTPError:
+            html = resp.text[:MAX_HTML_BYTES]
+    except httpx.HTTPError as exc:
+        logger.warning("Policy fetch failed for %s: %s", url, exc)
         return None
 
-    text = trafilatura.extract(html, include_comments=False, include_tables=False)
+    text = await asyncio.to_thread(
+        trafilatura.extract,
+        html,
+        include_comments=False,
+        include_tables=False,
+    )
     if text and len(text.strip()) > 100:
         return text.strip()
 
-    # Fallback: strip tags with trafilatura's bare extraction
-    text = trafilatura.extract(html, no_fallback=False)
+    text = await asyncio.to_thread(trafilatura.extract, html, no_fallback=False)
     return text.strip() if text else None

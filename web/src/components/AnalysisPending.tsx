@@ -4,6 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { getAppProfile, getAnalysisStatus } from "@/lib/api";
+import {
+  ANALYSIS_POLL_INTERVAL_MS,
+  ANALYSIS_POLL_MAX_ATTEMPTS,
+  isAnalysisComplete,
+  isAnalysisFailed,
+  waitForAnalysisPoll,
+} from "@/lib/polling";
 import type { AppProfile } from "@/lib/types";
 
 interface AnalysisPendingProps {
@@ -20,7 +27,7 @@ export function AnalysisPending({ bundleId, initialProfile }: AnalysisPendingPro
     let cancelled = false;
 
     async function poll() {
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < ANALYSIS_POLL_MAX_ATTEMPTS; i++) {
         if (cancelled) return;
 
         try {
@@ -28,13 +35,13 @@ export function AnalysisPending({ bundleId, initialProfile }: AnalysisPendingPro
           if (status.status === "started") {
             setMessage("Running policy analysis…");
           }
-          if (status.status === "failed") {
+          if (isAnalysisFailed(status.status)) {
             setError(status.error ?? "Analysis failed. Please try again.");
             return;
           }
 
           const profile = await getAppProfile(bundleId);
-          if (profile.analysisStatus === "complete" && profile.riskScore) {
+          if (isAnalysisComplete(profile)) {
             router.refresh();
             return;
           }
@@ -45,7 +52,7 @@ export function AnalysisPending({ bundleId, initialProfile }: AnalysisPendingPro
           return;
         }
 
-        await new Promise((r) => setTimeout(r, 2000));
+        await waitForAnalysisPoll(ANALYSIS_POLL_INTERVAL_MS);
       }
 
       if (!cancelled) {

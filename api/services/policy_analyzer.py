@@ -1,8 +1,12 @@
+import asyncio
 import json
+import logging
 
 import anthropic
 
 from api.config import settings
+
+logger = logging.getLogger(__name__)
 
 EXTRACTION_PROMPT = """You are a privacy law analyst. Read the following app privacy policy \
 and extract structured signals. Return ONLY valid JSON, no prose.
@@ -25,6 +29,8 @@ Red flag examples: "no data deletion mechanism", "sells to data brokers",
 Privacy policy text:
 {policy_text}"""
 
+MAX_POLICY_CHARS = 8000
+
 
 def _default_signals() -> dict:
     return {
@@ -38,6 +44,23 @@ def _default_signals() -> dict:
     }
 
 
+def _extract_with_claude(policy_text: str) -> dict:
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    message = client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=800,
+        messages=[
+            {
+                "role": "user",
+                "content": EXTRACTION_PROMPT.format(policy_text=policy_text),
+            }
+        ],
+    )
+    raw = message.content[0].text
+    clean = raw.replace("```json", "").replace("```", "").strip()
+    return json.loads(clean)
+
+
 async def extract_policy_signals(policy_text: str) -> dict:
     """Use Claude to extract structured privacy signals from policy text."""
     if not policy_text or len(policy_text.strip()) < 50:
@@ -46,24 +69,15 @@ async def extract_policy_signals(policy_text: str) -> dict:
     if not settings.anthropic_api_key or settings.anthropic_api_key.startswith("sk-ant-your"):
         return _heuristic_extract(policy_text)
 
-    truncated = policy_text[:12000]
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    truncated = policy_text[:MAX_POLICY_CHARS]
 
     try:
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=1000,
-            messages=[
-                {
-                    "role": "user",
-                    "content": EXTRACTION_PROMPT.format(policy_text=truncated),
-                }
-            ],
+        return await asyncio.wait_for(
+            asyncio.to_thread(_extract_with_claude, truncated),
+            timeout=45,
         )
-        raw = message.content[0].text
-        clean = raw.replace("```json", "").replace("```", "").strip()
-        return json.loads(clean)
-    except (anthropic.APIError, json.JSONDecodeError, IndexError):
+    except (anthropic.APIError, json.JSONDecodeError, IndexError, asyncio.TimeoutError) as exc:
+        logger.warning("Claude policy extraction failed, using heuristics: %s", exc)
         return _heuristic_extract(policy_text)
 
 
