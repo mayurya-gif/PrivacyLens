@@ -86,34 +86,36 @@ export function ScoreBreakdown({ profile }: ScoreBreakdownProps) {
     <>
       <section className="mb-12 space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="relative">
-            <div className="absolute right-3 top-3 z-10">
+          <ArcCard
+            label="Data collected"
+            score={score.collectionScore}
+            color="red"
+            infoAction={
               <InfoButton
                 label="Data collected"
                 onClick={() => openInsight("data_collected")}
               />
-            </div>
-            <ArcCard label="Data collected" score={score.collectionScore} color="red" />
-          </div>
-          <div className="relative">
-            <div className="absolute right-3 top-3 z-10">
+            }
+          />
+          <ArcCard
+            label="Shared with others"
+            score={score.sharingScore}
+            color="amber"
+            infoAction={
               <InfoButton label="Sharing" onClick={() => openInsight("sharing")} />
-            </div>
-            <ArcCard label="Shared with others" score={score.sharingScore} color="amber" />
-          </div>
-          <div className="relative">
-            <div className="absolute right-3 top-3 z-10">
+            }
+          />
+          <ArcCard
+            label="Policy transparency"
+            score={score.consistencyScore}
+            color="green"
+            infoAction={
               <InfoButton
                 label="Policy transparency"
                 onClick={() => openInsight("transparency")}
               />
-            </div>
-            <ArcCard
-              label="Policy transparency"
-              score={score.consistencyScore}
-              color="green"
-            />
-          </div>
+            }
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -10,7 +10,11 @@ final class AppDetailViewModel {
     var dataTypes: [DataTypeItem] = []
     var criticalFlags: [Discrepancy] = []
     var discrepancies: [Discrepancy] = []
+    var scoreBreakdown: ScoreBreakdown?
     var scoreHistory: [RiskScoreHistoryEntry] = []
+    var signalGroup: SignalGroup?
+    var policyChanges: [PolicyChange] = []
+    var peerComparison: PeerComparison?
     var isLoading = false
     var errorMessage: String?
 
@@ -22,24 +26,30 @@ final class AppDetailViewModel {
         self.dataTypes = app.dataTypes ?? []
         self.criticalFlags = (app.discrepancies ?? []).filter { $0.severity == "critical" }
         self.discrepancies = app.discrepancies ?? []
+        self.scoreBreakdown = app.scoreBreakdown
     }
 
     func load() async {
-        guard riskScore == nil else {
-            await loadScoreHistory()
-            return
-        }
-        isLoading = true
+        isLoading = riskScore == nil
         errorMessage = nil
         defer { isLoading = false }
+
         do {
-            let profile = try await APIClient.shared.getAppProfile(bundleId: app.bundleId)
-            apply(profile)
-            if profile.riskScore == nil && profile.analysisStatus != "complete" {
-                let analyzed = try await APIClient.shared.analyzeApp(bundleId: app.bundleId)
-                apply(analyzed)
+            if riskScore == nil {
+                let profile = try await APIClient.shared.getAppProfile(bundleId: app.bundleId)
+                apply(profile)
+                if profile.riskScore == nil && profile.analysisStatus != "complete" {
+                    let analyzed = try await APIClient.shared.analyzeApp(bundleId: app.bundleId)
+                    apply(analyzed)
+                }
             }
-            await loadScoreHistory()
+
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await self.loadScoreHistory() }
+                group.addTask { await self.loadSignals() }
+                group.addTask { await self.loadChanges() }
+                group.addTask { await self.loadPeers() }
+            }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Could not load privacy profile."
         }
@@ -53,6 +63,18 @@ final class AppDetailViewModel {
         }
     }
 
+    private func loadSignals() async {
+        signalGroup = try? await APIClient.shared.getSignals(bundleId: app.bundleId)
+    }
+
+    private func loadChanges() async {
+        policyChanges = (try? await APIClient.shared.getChanges(bundleId: app.bundleId)) ?? []
+    }
+
+    private func loadPeers() async {
+        peerComparison = try? await APIClient.shared.getPeers(bundleId: app.bundleId)
+    }
+
     private func apply(_ profile: AppProfile) {
         riskScore = profile.riskScore
         policySignals = profile.policySignals
@@ -60,5 +82,6 @@ final class AppDetailViewModel {
         dataTypes = profile.dataTypes ?? []
         criticalFlags = (profile.discrepancies ?? []).filter { $0.severity == "critical" }
         discrepancies = profile.discrepancies ?? []
+        scoreBreakdown = profile.scoreBreakdown
     }
 }

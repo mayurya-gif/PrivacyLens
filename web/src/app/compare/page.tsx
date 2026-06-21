@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { ApiError } from "@/lib/api";
 import { resolveAppProfile } from "@/lib/resolve-app-profile";
 import type { AppProfile, SearchResult } from "@/lib/types";
-import { gradeColor, verdictText } from "@/lib/utils";
+import { gradeColor, displayVerdict } from "@/lib/utils";
 
 function CompareContent() {
   const searchParams = useSearchParams();
@@ -145,7 +145,7 @@ function ComparePanel({
               <GradeRing score={score} size={140} />
             </div>
             <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-              {verdictText(score.overallGrade)}
+              {displayVerdict(score)}
             </p>
             <Separator className="my-4" />
             <div className="space-y-2 text-sm">

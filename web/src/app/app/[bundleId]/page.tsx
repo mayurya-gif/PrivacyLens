@@ -3,16 +3,24 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { GradeRing } from "@/components/GradeRing";
 import { ScoreBreakdown } from "@/components/ScoreBreakdown";
-import { TrackerTable } from "@/components/TrackerTable";
-import { PolicyFlags } from "@/components/PolicyFlags";
 import { AnalyzeButton } from "@/components/SearchBar";
 import { AnalysisPending } from "@/components/AnalysisPending";
+import { VerdictBanner } from "@/components/VerdictBanner";
+import { CriticalAlertStrip } from "@/components/CriticalAlertStrip";
+import { SignalTierView } from "@/components/SignalTierView";
+import { ChangeTimelineView } from "@/components/ChangeTimelineView";
+import { PeerComparisonView } from "@/components/PeerComparisonView";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScoreHistoryChart } from "@/components/ScoreHistoryChart";
-import { getScoreHistory } from "@/lib/api";
+import {
+  getAppSignals,
+  getPeerComparison,
+  getPolicyChanges,
+  getScoreHistory,
+} from "@/lib/api";
 import { resolveAppProfile } from "@/lib/resolve-app-profile";
-import { verdictText } from "@/lib/utils";
+import { displayVerdict } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ bundleId: string }>;
@@ -28,7 +36,7 @@ export async function generateMetadata({ params }: PageProps) {
   const grade = profile.riskScore?.overallGrade ?? "?";
   return {
     title: `${profile.appName} — Grade ${grade} | PrivacyLens`,
-    description: verdictText(grade),
+    description: displayVerdict(profile.riskScore) || `Privacy grade ${grade}`,
   };
 }
 
@@ -53,13 +61,35 @@ export default async function AppDetailPage({ params }: PageProps) {
     profile.analysisStatus === "not_started" && !score;
 
   let scoreHistory: Awaited<ReturnType<typeof getScoreHistory>> = [];
+  let signalGroup: Awaited<ReturnType<typeof getAppSignals>> | null = null;
+  let policyChanges: Awaited<ReturnType<typeof getPolicyChanges>> = [];
+  let peerComparison: Awaited<ReturnType<typeof getPeerComparison>> = null;
+
   if (score) {
     try {
       scoreHistory = await getScoreHistory(decodedId);
     } catch {
       // History is optional
     }
+    try {
+      [signalGroup, policyChanges, peerComparison] = await Promise.all([
+        getAppSignals(decodedId),
+        getPolicyChanges(decodedId),
+        getPeerComparison(decodedId),
+      ]);
+    } catch {
+      // Vigil endpoints optional when backend is partially available
+    }
   }
+
+  const verdict = displayVerdict(score);
+  const hasSignals =
+    signalGroup &&
+    signalGroup.critical.length +
+      signalGroup.high.length +
+      signalGroup.medium.length +
+      signalGroup.info.length >
+      0;
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
@@ -101,19 +131,19 @@ export default async function AppDetailPage({ params }: PageProps) {
         <AnalysisPending bundleId={decodedId} initialProfile={profile} />
       ) : score ? (
         <>
-          <p className="mb-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
-            {verdictText(score.overallGrade)}
-          </p>
+          {verdict && <VerdictBanner verdict={verdict} grade={score.overallGrade} />}
+
+          {signalGroup && signalGroup.critical.length > 0 && (
+            <CriticalAlertStrip signals={signalGroup.critical} />
+          )}
 
           <ScoreBreakdown profile={profile} />
 
           <div className="space-y-8">
             <ScoreHistoryChart history={scoreHistory} />
-            <TrackerTable sdks={profile.sdkMatches} />
-            <PolicyFlags
-              signals={profile.policySignals}
-              discrepancies={profile.discrepancies}
-            />
+            {hasSignals && signalGroup && <SignalTierView group={signalGroup} />}
+            {peerComparison && <PeerComparisonView peer={peerComparison} />}
+            <ChangeTimelineView changes={policyChanges} />
 
             {profile.dataTypes.length > 0 && (
               <Card>

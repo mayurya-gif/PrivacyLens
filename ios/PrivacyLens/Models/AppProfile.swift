@@ -15,6 +15,7 @@ struct AppProfile: Codable, Identifiable, Hashable {
     let sdkMatches: [SdkMatch]?
     let discrepancies: [Discrepancy]?
     let dataTypes: [DataTypeItem]?
+    let scoreBreakdown: ScoreBreakdown?
     let analysisStatus: String?
     let jobId: String?
 }
@@ -43,6 +44,33 @@ struct RiskScore: Codable, Hashable {
     let consistencyScore: Double
     let highRiskSdks: Int
     let sellsData: Bool
+    let verdict: String?
+    let criticalCount: Int?
+    let highCount: Int?
+    let mediumCount: Int?
+    let infoCount: Int?
+    let firedSignals: [String]?
+}
+
+struct ScoreBreakdownLine: Codable, Hashable, Identifiable {
+    var id: String { label }
+    let label: String
+    let points: Double
+}
+
+struct KpiScoreBreakdown: Codable, Hashable {
+    let riskPoints: Double
+    let maxRiskPoints: Double
+    let score: Double
+    let scorePercent: Int
+    let formula: String
+    let lines: [ScoreBreakdownLine]
+}
+
+struct ScoreBreakdown: Codable, Hashable {
+    let collection: KpiScoreBreakdown
+    let sharing: KpiScoreBreakdown
+    let transparency: KpiScoreBreakdown
 }
 
 struct PolicySignals: Codable, Hashable {

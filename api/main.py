@@ -18,7 +18,7 @@ from api.errors import (
 from api.health import get_health_status
 from api.jobs.refresh import nightly_refresh
 from api.middleware.rate_limit import register_rate_limiting
-from api.routers import apps, scores, search, trackers
+from api.routers import apps, devices, scores, search, trackers
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -42,6 +42,19 @@ async def lifespan(app: FastAPI):
                     logger.info("Loaded trackers on startup: %s", stats)
                 except Exception:
                     logger.warning("Could not load tracker database on startup", exc_info=True)
+
+            from api.models.threat_intel import ThreatSignal
+
+            sig_count = await session.execute(select(func.count()).select_from(ThreatSignal))
+            if (sig_count.scalar() or 0) == 0:
+                try:
+                    from api.data.seed_signals import seed
+
+                    await seed(session)
+                    await session.commit()
+                    logger.info("Seeded threat signal catalogue on startup")
+                except Exception:
+                    logger.warning("Could not seed threat signals on startup", exc_info=True)
     except Exception:
         logger.warning(
             "Database unavailable on startup — API running in degraded mode. "
@@ -79,6 +92,7 @@ app.add_exception_handler(Exception, unhandled_error_handler)
 
 app.include_router(search.router)
 app.include_router(apps.router)
+app.include_router(devices.router)
 app.include_router(scores.router)
 app.include_router(trackers.router)
 

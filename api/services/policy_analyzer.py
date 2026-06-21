@@ -9,22 +9,25 @@ from api.config import settings
 logger = logging.getLogger(__name__)
 
 EXTRACTION_PROMPT = """You are a privacy law analyst. Read the following app privacy policy \
-and extract structured signals. Return ONLY valid JSON, no prose.
+and extract structured signals. Return ONLY valid JSON, no preamble, no markdown fences.
 
-Extract:
 {{
   "sells_data": boolean,
   "named_third_parties": [string],
   "retention_period": string,
   "has_opt_out": boolean,
   "transfers_internationally": boolean,
+  "has_transfer_safeguards": boolean,
+  "collects_children_data": boolean,
+  "declared_tracking_domains": [string],
   "red_flags": [string],
   "data_categories_mentioned": [string]
 }}
 
-Red flag examples: "no data deletion mechanism", "sells to data brokers",
-"shares with law enforcement without warrant", "policy can change without notice",
-"children's data collected", "biometric data shared"
+Red flag examples (use exact phrasing or close paraphrase):
+"no data deletion mechanism", "sells to data brokers", "shares with law enforcement
+without warrant", "policy can change without notice", "children's data collected",
+"biometric data shared", "data retained indefinitely"
 
 Privacy policy text:
 {policy_text}"""
@@ -39,6 +42,9 @@ def _default_signals() -> dict:
         "retention_period": "unknown",
         "has_opt_out": False,
         "transfers_internationally": False,
+        "has_transfer_safeguards": False,
+        "collects_children_data": False,
+        "declared_tracking_domains": [],
         "red_flags": [],
         "data_categories_mentioned": [],
     }
@@ -58,7 +64,10 @@ def _extract_with_claude(policy_text: str) -> dict:
     )
     raw = message.content[0].text
     clean = raw.replace("```json", "").replace("```", "").strip()
-    return json.loads(clean)
+    parsed = json.loads(clean)
+    base = _default_signals()
+    base.update({k: v for k, v in parsed.items() if k in base})
+    return base
 
 
 async def extract_policy_signals(policy_text: str) -> dict:
@@ -89,11 +98,23 @@ def _heuristic_extract(policy_text: str) -> dict:
     sell_keywords = ["sell your data", "sell personal information", "data broker", "monetize your data"]
     signals["sells_data"] = any(kw in lower for kw in sell_keywords)
 
-    opt_out_keywords = ["opt out", "opt-out", "unsubscribe", "do not sell"]
+    opt_out_keywords = ["opt out", "opt-out", "unsubscribe", "do not sell", "delete my data"]
     signals["has_opt_out"] = any(kw in lower for kw in opt_out_keywords)
 
     intl_keywords = ["international transfer", "outside your country", "cross-border", "eu-us"]
     signals["transfers_internationally"] = any(kw in lower for kw in intl_keywords)
+
+    safeguard_keywords = [
+        "standard contractual clauses",
+        "privacy shield",
+        "adequacy decision",
+        "binding corporate rules",
+    ]
+    signals["has_transfer_safeguards"] = any(kw in lower for kw in safeguard_keywords)
+
+    signals["collects_children_data"] = ("children" in lower or "under 13" in lower) and (
+        "collect" in lower or "personal information" in lower
+    )
 
     if "indefinitely" in lower or "permanently" in lower:
         signals["retention_period"] = "indefinitely"
@@ -111,7 +132,7 @@ def _heuristic_extract(policy_text: str) -> dict:
         red_flags.append("sells data with no clear opt-out")
     if "without notice" in lower:
         red_flags.append("policy can change without notice")
-    if "children" in lower and ("under 13" in lower or "under 18" in lower):
+    if signals["collects_children_data"]:
         red_flags.append("children's data mentioned")
     signals["red_flags"] = red_flags[:5]
 

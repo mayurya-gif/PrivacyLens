@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import async_session_factory
 from api.config import settings
+from api.models.threat_intel import AppSignal
 from api.models.app_profile import (
     AppProfile,
     Discrepancy,
@@ -16,10 +17,15 @@ from api.models.app_profile import (
     SdkMatch,
 )
 from api.models.schemas import AppProfileSchema, DataTypeItem
+from api.services.app_signals import save_app_signals
 from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
+from api.services.change_monitor import snapshot_and_diff
 from api.services.consistency import check_discrepancies, cross_reference_sdks
 from api.services.policy_analyzer import extract_policy_signals
 from api.services.policy_fetcher import fetch_policy_text
+from api.services.push import send_push_notifications
+from api.services.signal_catalog import load_signal_catalogue
+from api.services.signal_detector import detect_signals
 from api.services.queue import (
     enqueue_analysis,
     get_analysis_job_status,
@@ -28,7 +34,7 @@ from api.services.queue import (
     redis_available,
     worker_available,
 )
-from api.services.scorer import compute_score
+from api.services.scorer import build_score_breakdown, compute_score_from_signals
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +82,7 @@ async def _save_nutrition_label(
 
 async def _clear_analysis_results(bundle_id: str, db: AsyncSession) -> None:
     """Clear current analysis artifacts; risk score history is preserved."""
-    for model in (PolicySignal, SdkMatch, Discrepancy):
+    for model in (PolicySignal, SdkMatch, Discrepancy, AppSignal):
         rows = await db.execute(select(model).where(model.bundle_id == bundle_id))
         for row in rows.scalars():
             await db.delete(row)
@@ -146,6 +152,7 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
         policy_text = await fetch_policy_text(profile.privacy_policy_url)
 
     policy_signals = await extract_policy_signals(policy_text or "")
+    policy_signals["raw_policy_text"] = policy_text or ""
 
     old_signals = await db.execute(
         select(PolicySignal).where(PolicySignal.bundle_id == bundle_id)
@@ -161,6 +168,9 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
             retention_period=policy_signals.get("retention_period"),
             has_opt_out=policy_signals.get("has_opt_out"),
             transfers_internationally=policy_signals.get("transfers_internationally"),
+            has_transfer_safeguards=policy_signals.get("has_transfer_safeguards"),
+            collects_children_data=policy_signals.get("collects_children_data"),
+            declared_tracking_domains=policy_signals.get("declared_tracking_domains"),
             red_flags=policy_signals.get("red_flags"),
             raw_policy_text=policy_text,
         )
@@ -188,7 +198,17 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
     for disc in discrepancy_dicts:
         db.add(Discrepancy(bundle_id=bundle_id, **disc))
 
-    score = compute_score(nutrition, policy_signals, sdk_match_dicts, discrepancy_dicts)
+    nutrition["declared_sdks"] = nutrition.get("declared_sdks") or []
+    signal_results = detect_signals(
+        nutrition,
+        policy_signals,
+        sdk_match_dicts,
+        declared_sdks=nutrition.get("declared_sdks"),
+    )
+    catalogue = await load_signal_catalogue(db)
+    await save_app_signals(bundle_id, signal_results, db)
+
+    score = compute_score_from_signals(signal_results, catalogue, sdk_match_dicts)
 
     db.add(
         RiskScoreModel(
@@ -200,8 +220,37 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
             consistency_score=score.consistency_score,
             high_risk_sdks=score.high_risk_sdks,
             sells_data=score.sells_data,
+            verdict=score.verdict,
+            critical_count=score.critical_count,
+            high_count=score.high_count,
+            medium_count=score.medium_count,
+            info_count=score.info_count,
+            fired_signals=score.fired_signals,
         )
     )
+
+    changes = await snapshot_and_diff(
+        bundle_id,
+        policy_text or "",
+        signal_results,
+        score.overall_grade,
+        db,
+    )
+
+    if changes:
+        from api.models.threat_intel import DeviceToken
+
+        critical_changes = [c for c in changes if c["severity"] in ("critical", "high")]
+        if critical_changes:
+            token_rows = await db.execute(select(DeviceToken.device_token))
+            tokens = [row[0] for row in token_rows.all()]
+            for change in critical_changes:
+                await send_push_notifications(
+                    tokens=tokens,
+                    title="Privacy alert",
+                    body=change["description"],
+                    bundle_id=bundle_id,
+                )
 
     profile.last_analyzed_at = datetime.now(UTC).replace(tzinfo=None)
     await db.flush()
@@ -358,8 +407,29 @@ async def build_profile_response(
         RiskScoreSchema,
         SdkMatchSchema,
     )
+    from api.models.threat_intel import AppSignal
+    from api.services.signal_catalog import load_signal_catalogue
+    from api.services.signal_detector import SignalResult
 
     analysis_status = _resolve_analysis_status(bundle_id, score is not None, job_id)
+
+    score_breakdown = None
+    if score:
+        app_sig_result = await db.execute(
+            select(AppSignal).where(AppSignal.bundle_id == bundle_id, AppSignal.fired.is_(True))
+        )
+        app_sigs = app_sig_result.scalars().all()
+        if app_sigs:
+            catalogue = await load_signal_catalogue(db)
+            signal_results = [
+                SignalResult(
+                    signal_key=s.signal_key,
+                    fired=s.fired,
+                    evidence=s.evidence,
+                )
+                for s in app_sigs
+            ]
+            score_breakdown = build_score_breakdown(signal_results, catalogue)
 
     return AppProfileSchema(
         bundle_id=profile.bundle_id,
@@ -375,6 +445,7 @@ async def build_profile_response(
         sdk_matches=[SdkMatchSchema.model_validate(s) for s in sdks],
         discrepancies=[DiscrepancySchema.model_validate(d) for d in discs],
         data_types=data_types,
+        score_breakdown=score_breakdown,
         analysis_status=analysis_status,
         job_id=job_id,
     )

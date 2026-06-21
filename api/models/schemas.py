@@ -13,6 +13,12 @@ class RiskScoreSchema(BaseModel):
     consistency_score: float = Field(alias="consistencyScore")
     high_risk_sdks: int = Field(alias="highRiskSdks")
     sells_data: bool = Field(alias="sellsData")
+    verdict: str | None = None
+    critical_count: int | None = Field(default=None, alias="criticalCount")
+    high_count: int | None = Field(default=None, alias="highCount")
+    medium_count: int | None = Field(default=None, alias="mediumCount")
+    info_count: int | None = Field(default=None, alias="infoCount")
+    fired_signals: list[str] | None = Field(default=None, alias="firedSignals")
     computed_at: datetime | None = Field(default=None, alias="computedAt")
 
 
@@ -50,6 +56,32 @@ class DataTypeItem(BaseModel):
     linked: bool = False
 
 
+class ScoreBreakdownLineSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    label: str
+    points: float
+
+
+class KpiScoreBreakdownSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    risk_points: float = Field(alias="riskPoints")
+    max_risk_points: float = Field(alias="maxRiskPoints")
+    score: float
+    score_percent: int = Field(alias="scorePercent")
+    formula: str
+    lines: list[ScoreBreakdownLineSchema]
+
+
+class ScoreBreakdownSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    collection: KpiScoreBreakdownSchema
+    sharing: KpiScoreBreakdownSchema
+    transparency: KpiScoreBreakdownSchema
+
+
 class AppProfileSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
 
@@ -66,6 +98,7 @@ class AppProfileSchema(BaseModel):
     sdk_matches: list[SdkMatchSchema] = Field(default_factory=list, alias="sdkMatches")
     discrepancies: list[DiscrepancySchema] = Field(default_factory=list)
     data_types: list[DataTypeItem] = Field(default_factory=list, alias="dataTypes")
+    score_breakdown: ScoreBreakdownSchema | None = Field(default=None, alias="scoreBreakdown")
     analysis_status: str = Field(default="complete", alias="analysisStatus")
     job_id: str | None = Field(default=None, alias="jobId")
 
@@ -83,6 +116,53 @@ class AnalyzeRequest(BaseModel):
     bundle_id: str = Field(alias="bundleId")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class ThreatSignalSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    signal_key: str = Field(alias="signalKey")
+    tier: str
+    title: str
+    description: str
+    source: str
+    evidence: str | None = None
+    detected_at: datetime | None = Field(default=None, alias="detectedAt")
+
+
+class SignalGroupSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    critical: list[ThreatSignalSchema] = Field(default_factory=list)
+    high: list[ThreatSignalSchema] = Field(default_factory=list)
+    medium: list[ThreatSignalSchema] = Field(default_factory=list)
+    info: list[ThreatSignalSchema] = Field(default_factory=list)
+
+
+class PolicyChangeSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    id: int
+    change_type: str = Field(alias="changeType")
+    severity: str
+    description: str
+    old_value: str | None = Field(default=None, alias="oldValue")
+    new_value: str | None = Field(default=None, alias="newValue")
+    detected_at: datetime = Field(alias="detectedAt")
+
+
+class PeerComparisonSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    rank: int
+    total: int
+    percentile: float
+    category: str
+    verdict: str
+
+
+class DeviceRegisterRequest(BaseModel):
+    token: str
 
 
 class SearchResultSchema(BaseModel):

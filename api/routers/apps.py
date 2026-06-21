@@ -6,9 +6,12 @@ from api.config import settings
 from api.database import get_db
 from api.errors import AnalysisError, AppNotFoundError
 from api.middleware.rate_limit import limiter
-from api.models.schemas import AnalysisStatusSchema, AppProfileSchema
+from api.models.schemas import AnalysisStatusSchema, AppProfileSchema, PeerComparisonSchema, PolicyChangeSchema, SignalGroupSchema
 from api.services.analyzer import get_app_profile, schedule_background_finalize, start_app_analysis
+from api.services.change_monitor import get_policy_changes
+from api.services.peer_comparison import get_peer_summary
 from api.services.queue import get_analysis_job_status
+from api.services.threat_intel_queries import get_grouped_app_signals
 
 router = APIRouter(prefix="/apps", tags=["apps"])
 
@@ -17,6 +20,32 @@ class AnalyzeBody(BaseModel):
     bundle_id: str = Field(alias="bundleId")
 
     model_config = {"populate_by_name": True}
+
+
+@router.get("/{bundle_id}/signals", response_model=SignalGroupSchema)
+async def get_app_signals(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    profile = await get_app_profile(bundle_id, db)
+    if profile is None:
+        raise AppNotFoundError(bundle_id)
+    grouped = await get_grouped_app_signals(bundle_id, db)
+    return SignalGroupSchema(**grouped)
+
+
+@router.get("/{bundle_id}/changes", response_model=list[PolicyChangeSchema])
+async def get_policy_changes_route(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    profile = await get_app_profile(bundle_id, db)
+    if profile is None:
+        raise AppNotFoundError(bundle_id)
+    changes = await get_policy_changes(bundle_id, db)
+    return [PolicyChangeSchema.model_validate(c) for c in changes]
+
+
+@router.get("/{bundle_id}/peers", response_model=PeerComparisonSchema | None)
+async def get_peer_comparison(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    profile = await get_app_profile(bundle_id, db)
+    if profile is None:
+        raise AppNotFoundError(bundle_id)
+    return await get_peer_summary(bundle_id, db)
 
 
 @router.get("/{bundle_id}", response_model=AppProfileSchema)

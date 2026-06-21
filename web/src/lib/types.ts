@@ -6,7 +6,33 @@ export interface RiskScore {
   consistencyScore: number;
   highRiskSdks: number;
   sellsData: boolean;
+  verdict?: string;
+  criticalCount?: number;
+  highCount?: number;
+  mediumCount?: number;
+  infoCount?: number;
+  firedSignals?: string[];
   computedAt?: string;
+}
+
+export interface ScoreBreakdownLine {
+  label: string;
+  points: number;
+}
+
+export interface KpiScoreBreakdown {
+  riskPoints: number;
+  maxRiskPoints: number;
+  score: number;
+  scorePercent: number;
+  formula: string;
+  lines: ScoreBreakdownLine[];
+}
+
+export interface ScoreBreakdown {
+  collection: KpiScoreBreakdown;
+  sharing: KpiScoreBreakdown;
+  transparency: KpiScoreBreakdown;
 }
 
 export interface PolicySignals {
@@ -37,6 +63,43 @@ export interface DataTypeItem {
   linked: boolean;
 }
 
+export type SignalTier = "critical" | "high" | "medium" | "info";
+
+export interface ThreatSignal {
+  signalKey: string;
+  tier: SignalTier;
+  title: string;
+  description: string;
+  source: string;
+  evidence?: string;
+  detectedAt?: string;
+}
+
+export interface SignalGroup {
+  critical: ThreatSignal[];
+  high: ThreatSignal[];
+  medium: ThreatSignal[];
+  info: ThreatSignal[];
+}
+
+export interface PolicyChange {
+  id: number;
+  changeType: string;
+  severity: string;
+  description: string;
+  oldValue?: string;
+  newValue?: string;
+  detectedAt: string;
+}
+
+export interface PeerComparison {
+  rank: number;
+  total: number;
+  percentile: number;
+  category: string;
+  verdict: string;
+}
+
 export interface AppProfile {
   bundleId: string;
   appName: string;
@@ -51,6 +114,7 @@ export interface AppProfile {
   sdkMatches: SdkMatch[];
   discrepancies: Discrepancy[];
   dataTypes: DataTypeItem[];
+  scoreBreakdown?: ScoreBreakdown;
   analysisStatus: string;
   jobId?: string;
 }

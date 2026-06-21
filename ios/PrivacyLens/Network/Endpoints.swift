@@ -25,4 +25,20 @@ enum Endpoints {
     static func appProfile(bundleId: String) -> URL {
         baseURL.appendingPathComponent("apps/\(bundleId)")
     }
+
+    static func appSignals(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/signals")
+    }
+
+    static func appChanges(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/changes")
+    }
+
+    static func appPeers(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/peers")
+    }
+
+    static func registerDevice() -> URL {
+        baseURL.appendingPathComponent("devices/register")
+    }
 }

@@ -1,4 +1,4 @@
-import type { AppProfile } from "./types";
+import type { AppProfile, KpiScoreBreakdown, ScoreBreakdown } from "./types";
 
 export type KpiId =
   | "data_collected"
@@ -13,6 +13,7 @@ export interface KpiInsight {
   summary: string;
   bullets: string[];
   details: { label: string; value: string }[];
+  calculation?: KpiScoreBreakdown;
 }
 
 function pct(score: number): string {
@@ -37,8 +38,73 @@ function transparencySummary(score: number): string {
   return "Major inconsistencies found between App Store label and privacy policy.";
 }
 
+function breakdownForKpi(
+  breakdown: ScoreBreakdown | undefined,
+  id: KpiId
+): KpiScoreBreakdown | undefined {
+  if (!breakdown) return undefined;
+
+  switch (id) {
+    case "data_collected":
+      return breakdown.collection;
+    case "sharing":
+      return breakdown.sharing;
+    case "transparency":
+      return breakdown.transparency;
+    case "high_risk_trackers":
+    case "sells_data":
+      return breakdown.sharing;
+    default:
+      return undefined;
+  }
+}
+
+function metricCalculation(
+  breakdown: ScoreBreakdown | undefined,
+  id: "high_risk_trackers" | "sells_data",
+  score: AppProfile["riskScore"]
+): KpiScoreBreakdown | undefined {
+  const sharing = breakdown?.sharing;
+  if (!sharing || !score) return undefined;
+
+  if (id === "high_risk_trackers") {
+    const lines = sharing.lines.filter((line) =>
+      line.label.toLowerCase().includes("high-risk")
+    );
+    const points = lines.reduce((sum, line) => sum + line.points, 0);
+    return {
+      riskPoints: points,
+      maxRiskPoints: 15,
+      score: score.sharingScore,
+      scorePercent: Math.round(score.sharingScore * 100),
+      formula: "Each high-risk tracker adds 5 risk points to Sharing (max 15 pts).",
+      lines:
+        lines.length > 0
+          ? lines
+          : [{ label: "No high-risk tracker penalty applied", points: 0 }],
+    };
+  }
+
+  const lines = sharing.lines.filter((line) =>
+    line.label.toLowerCase().includes("data sale")
+  );
+  const points = lines.reduce((sum, line) => sum + line.points, 0);
+  return {
+    riskPoints: points,
+    maxRiskPoints: 20,
+    score: score.sharingScore,
+    scorePercent: Math.round(score.sharingScore * 100),
+    formula: "Data sale disclosure adds 20 risk points to the Sharing score.",
+    lines:
+      lines.length > 0
+        ? lines
+        : [{ label: "No data sale penalty applied", points: 0 }],
+  };
+}
+
 export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight> {
   const score = profile.riskScore!;
+  const breakdown = profile.scoreBreakdown;
   const signals = profile.policySignals;
   const highRisk = profile.sdkMatches.filter((s) => s.riskLevel === "high");
   const linkedTypes = profile.dataTypes.filter((d) => d.linked);
@@ -49,10 +115,11 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
     title: "Data collected",
     summary: collectionSummary(score.collectionScore),
     bullets: [
-      "Based on the App Store Privacy Nutrition Label — what the developer declares publicly.",
-      "Higher scores mean fewer sensitive data types are collected or linked to you.",
-      "Linked data can be tied to your identity across apps and websites.",
+      "Each sensitive App Store data type adds risk points (up to 40 total).",
+      "Cross-app tracking adds 15 risk points when declared.",
+      "Higher percentages mean fewer sensitive types and less tracking.",
     ],
+    calculation: breakdownForKpi(breakdown, "data_collected"),
     details: [
       { label: "Score", value: pct(score.collectionScore) },
       {
@@ -77,10 +144,11 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
     title: "Sharing",
     summary: sharingSummary(score.sharingScore),
     bullets: [
-      "Measures how much data may be shared with third parties, ad networks, or partners.",
-      "High-risk SDKs (advertising, fingerprinting) increase this score's risk.",
-      "International data transfers and undisclosed trackers also reduce the score.",
+      "Data sale disclosures, high-risk SDKs, and international transfers add risk points.",
+      "Maximum sharing risk is capped at 40 points before converting to a percentage.",
+      "Higher percentages mean less third-party sharing exposure.",
     ],
+    calculation: breakdownForKpi(breakdown, "sharing"),
     details: [
       { label: "Score", value: pct(score.sharingScore) },
       { label: "Third-party SDKs detected", value: String(profile.sdkMatches.length) },
@@ -104,10 +172,11 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
     title: "Transparency",
     summary: transparencySummary(score.consistencyScore),
     bullets: [
-      "Compares App Store nutrition label claims against the privacy policy text.",
-      "Flags mismatches such as hidden tracking, undisclosed SDKs, or missing opt-outs.",
-      "Higher scores mean fewer critical inconsistencies were found.",
+      "Each critical label/policy mismatch adds 8 risk points (max 16).",
+      "Missing opt-out language adds 4 risk points.",
+      "Maximum transparency risk is capped at 20 points before converting to a percentage.",
     ],
+    calculation: breakdownForKpi(breakdown, "transparency"),
     details: [
       { label: "Score", value: pct(score.consistencyScore) },
       { label: "Critical inconsistencies", value: String(criticalFlags.length) },
@@ -133,10 +202,11 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
         ? "No high-risk advertising or fingerprinting SDKs were matched."
         : `${score.highRiskSdks} high-risk tracker${score.highRiskSdks === 1 ? "" : "s"} matched against known databases.`,
     bullets: [
-      "Cross-referenced declared SDKs and tracking domains against Exodus and DuckDuckGo tracker lists.",
-      "High-risk categories include advertising, profiling, and device fingerprinting.",
+      "Count of SDKs classified as high-risk (advertising, profiling, fingerprinting).",
+      "Each high-risk tracker adds 5 risk points toward the Sharing score (max 15).",
       "Trackers not listed on the App Store label are flagged as discrepancies.",
     ],
+    calculation: metricCalculation(breakdown, "high_risk_trackers", score),
     details: [
       { label: "Count", value: String(score.highRiskSdks) },
       {
@@ -149,11 +219,8 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
             : "None detected",
       },
       {
-        label: "All SDK matches",
-        value:
-          profile.sdkMatches.length > 0
-            ? profile.sdkMatches.map((s) => s.sdkName ?? "Unknown").join(", ")
-            : "No SDK matches",
+        label: "Sharing impact",
+        value: `${Math.min(score.highRiskSdks * 5, 15)} / 15 risk pts`,
       },
     ],
   };
@@ -165,12 +232,17 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
       ? "The privacy policy discloses sale or monetization of personal data."
       : "No explicit data sale language was found in the privacy policy.",
     bullets: [
-      "Derived from NLP analysis of the developer's published privacy policy.",
-      "Includes phrases about selling personal information, data brokers, or monetization.",
-      "Selling data not reflected on the App Store label is flagged as a critical issue.",
+      "Boolean signal from privacy policy NLP analysis.",
+      "When true, adds 20 risk points toward the Sharing score.",
+      "Undisclosed sales also trigger critical transparency flags.",
     ],
+    calculation: metricCalculation(breakdown, "sells_data", score),
     details: [
       { label: "Policy states sale", value: score.sellsData ? "Yes" : "No" },
+      {
+        label: "Sharing impact",
+        value: score.sellsData ? "20 / 20 risk pts" : "0 / 20 risk pts",
+      },
       {
         label: "Retention period",
         value: signals?.retentionPeriod ?? "Not stated",
@@ -178,13 +250,6 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
       {
         label: "Do-not-sell opt-out",
         value: signals?.hasOptOut ? "Available" : "Not found or not stated",
-      },
-      {
-        label: "Related red flags",
-        value:
-          signals?.redFlags && signals.redFlags.length > 0
-            ? signals.redFlags.join("; ")
-            : "None",
       },
     ],
   };

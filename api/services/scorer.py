@@ -1,4 +1,15 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from api.models.schemas import (
+    KpiScoreBreakdownSchema,
+    ScoreBreakdownLineSchema,
+    ScoreBreakdownSchema,
+)
+from api.services.signal_detector import SignalResult
+
+ARC_MAX = {"collection": 40.0, "sharing": 40.0, "consistency": 20.0}
+
+GRADE_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3, "F": 4}
 
 
 @dataclass
@@ -10,6 +21,193 @@ class RiskScore:
     consistency_score: float
     high_risk_sdks: int
     sells_data: bool
+    critical_count: int = 0
+    high_count: int = 0
+    medium_count: int = 0
+    info_count: int = 0
+    fired_signals: list[str] = field(default_factory=list)
+    verdict: str = ""
+
+
+def _arc_penalties(
+    signals: list[SignalResult],
+    signal_catalogue: dict[str, dict],
+) -> tuple[dict[str, float], dict[str, list[ScoreBreakdownLineSchema]], dict[str, int]]:
+    arc_penalty = {"collection": 0.0, "sharing": 0.0, "consistency": 0.0}
+    arc_lines: dict[str, list[ScoreBreakdownLineSchema]] = {
+        "collection": [],
+        "sharing": [],
+        "consistency": [],
+    }
+    tier_counts = {"critical": 0, "high": 0, "medium": 0, "info": 0}
+
+    for sig in signals:
+        if not sig.fired:
+            continue
+        meta = signal_catalogue.get(sig.signal_key)
+        if not meta:
+            continue
+        arc = meta["arc"]
+        penalty = float(meta["score_penalty"])
+        tier = meta["tier"]
+        tier_counts[tier] += 1
+        if penalty > 0:
+            arc_penalty[arc] = min(arc_penalty[arc] + penalty, ARC_MAX[arc])
+            arc_lines[arc].append(
+                ScoreBreakdownLineSchema(
+                    label=meta.get("title", sig.signal_key),
+                    points=penalty,
+                )
+            )
+
+    for arc, max_pts in ARC_MAX.items():
+        if not arc_lines[arc]:
+            arc_lines[arc].append(
+                ScoreBreakdownLineSchema(
+                    label="No signal penalties applied",
+                    points=0.0,
+                )
+            )
+
+    return arc_penalty, arc_lines, tier_counts
+
+
+def generate_verdict(
+    grade: str,
+    sells_data: bool,
+    tier_counts: dict[str, int],
+    fired_keys: list[str],
+) -> str:
+    if sells_data or "data_sold" in fired_keys:
+        return (
+            "This app sells your personal data to third-party companies — "
+            "your information is treated as a product."
+        )
+    if "fingerprinting_sdk" in fired_keys:
+        return (
+            "This app uses fingerprinting to track you without your consent, "
+            "bypassing Apple's privacy controls."
+        )
+    if "label_policy_mismatch" in fired_keys:
+        return (
+            "This app's App Store privacy label is inconsistent with its "
+            "actual policy — it collects more than it publicly declares."
+        )
+    if grade == "A":
+        return (
+            "This app respects your privacy — minimal data collected, "
+            "no known trackers, and transparent practices."
+        )
+    if grade == "B":
+        return (
+            "Good privacy practices with minor concerns. "
+            "Generally safe to use with standard caution."
+        )
+    if grade == "C":
+        return (
+            "Mixed privacy signals. Review what this app collects "
+            "before continuing to use it."
+        )
+    if grade == "D":
+        return (
+            "Significant privacy concerns: this app collects substantial data "
+            "and shares it widely with third parties."
+        )
+    return (
+        "Serious privacy risks detected. This app has multiple red flags "
+        "across data collection, sharing, and transparency."
+    )
+
+
+def compute_score_from_signals(
+    signals: list[SignalResult],
+    signal_catalogue: dict[str, dict],
+    sdk_matches: list[dict],
+) -> RiskScore:
+    arc_penalty, _, tier_counts = _arc_penalties(signals, signal_catalogue)
+
+    collection_score = 1.0 - (arc_penalty["collection"] / ARC_MAX["collection"])
+    sharing_score = 1.0 - (arc_penalty["sharing"] / ARC_MAX["sharing"])
+    consistency_score = 1.0 - (arc_penalty["consistency"] / ARC_MAX["consistency"])
+
+    overall = collection_score * 0.40 + sharing_score * 0.40 + consistency_score * 0.20
+
+    grade = (
+        "A"
+        if overall >= 0.80
+        else "B"
+        if overall >= 0.65
+        else "C"
+        if overall >= 0.50
+        else "D"
+        if overall >= 0.35
+        else "F"
+    )
+
+    fired_keys = [
+        sig.signal_key
+        for sig in signals
+        if sig.fired
+        and signal_catalogue.get(sig.signal_key, {}).get("tier") != "info"
+    ]
+    sells_data = any(sig.signal_key == "data_sold" and sig.fired for sig in signals)
+    high_risk_sdks = sum(1 for s in sdk_matches if s.get("risk_level") == "high")
+
+    return RiskScore(
+        overall_grade=grade,
+        overall_score=round(overall, 4),
+        collection_score=round(collection_score, 4),
+        sharing_score=round(sharing_score, 4),
+        consistency_score=round(consistency_score, 4),
+        high_risk_sdks=high_risk_sdks,
+        sells_data=sells_data,
+        critical_count=tier_counts["critical"],
+        high_count=tier_counts["high"],
+        medium_count=tier_counts["medium"],
+        info_count=tier_counts["info"],
+        fired_signals=fired_keys,
+        verdict=generate_verdict(grade, sells_data, tier_counts, fired_keys),
+    )
+
+
+def build_score_breakdown(
+    signals: list[SignalResult],
+    signal_catalogue: dict[str, dict],
+) -> ScoreBreakdownSchema:
+    arc_penalty, arc_lines, _ = _arc_penalties(signals, signal_catalogue)
+
+    def kpi_breakdown(
+        arc: str,
+        max_risk: float,
+        formula: str,
+    ) -> KpiScoreBreakdownSchema:
+        score = 1.0 - (arc_penalty[arc] / max_risk)
+        return KpiScoreBreakdownSchema(
+            risk_points=round(arc_penalty[arc], 1),
+            max_risk_points=max_risk,
+            score=round(score, 3),
+            score_percent=round(score * 100),
+            formula=formula,
+            lines=arc_lines[arc],
+        )
+
+    return ScoreBreakdownSchema(
+        collection=kpi_breakdown(
+            "collection",
+            ARC_MAX["collection"],
+            "Score = 100% − (signal risk points ÷ 40 × 100%)",
+        ),
+        sharing=kpi_breakdown(
+            "sharing",
+            ARC_MAX["sharing"],
+            "Score = 100% − (signal risk points ÷ 40 × 100%)",
+        ),
+        transparency=kpi_breakdown(
+            "consistency",
+            ARC_MAX["consistency"],
+            "Score = 100% − (signal risk points ÷ 20 × 100%)",
+        ),
+    )
 
 
 def compute_score(
@@ -17,75 +215,30 @@ def compute_score(
     policy_signals: dict,
     sdk_matches: list[dict],
     discrepancies: list[dict],
+    *,
+    signals: list[SignalResult] | None = None,
+    signal_catalogue: dict[str, dict] | None = None,
 ) -> RiskScore:
-    """
-    Weighted scoring model.
-    Lower raw_risk = better. Convert to 0–1 where 1 = safest.
-    """
-    raw_risk = 0.0
+    """Backward-compatible entry: runs detector if signals not supplied."""
+    from api.services.signal_detector import detect_signals
 
-    # Arc 1: Data collection breadth (max 40 points)
-    sensitive_types = {
-        "precise_location": 10,
-        "health": 10,
-        "financial": 10,
-        "contacts": 8,
-        "email": 5,
-        "usage_data": 5,
-        "identifiers": 8,
-        "browsing_history": 10,
-        "search_history": 8,
-    }
-    label_data = nutrition_label.get("data_types", {})
-    collection_raw = sum(v for k, v in sensitive_types.items() if k in label_data)
-    if nutrition_label.get("is_tracking"):
-        collection_raw += 15
-    collection_raw = min(collection_raw, 40)
-    collection_score = 1 - (collection_raw / 40)
-    raw_risk += collection_raw
+    if signals is None:
+        signals = detect_signals(
+            nutrition_label,
+            policy_signals,
+            sdk_matches,
+            declared_sdks=nutrition_label.get("declared_sdks"),
+        )
+    if signal_catalogue is None:
+        from api.data.seed_signals import SIGNALS
 
-    # Arc 2: Third-party sharing (max 40 points)
-    sharing_raw = 0.0
-    if policy_signals.get("sells_data"):
-        sharing_raw += 20
-    high_risk = [s for s in sdk_matches if s.get("risk_level") == "high"]
-    sharing_raw += min(len(high_risk) * 5, 15)
-    if policy_signals.get("transfers_internationally"):
-        sharing_raw += 5
-    sharing_raw = min(sharing_raw, 40)
-    sharing_score = 1 - (sharing_raw / 40)
-    raw_risk += sharing_raw
-
-    # Arc 3: Consistency / transparency (max 20 points)
-    consistency_raw = 0.0
-    critical_flags = [d for d in discrepancies if d.get("severity") == "critical"]
-    consistency_raw += min(len(critical_flags) * 8, 16)
-    if not policy_signals.get("has_opt_out"):
-        consistency_raw += 4
-    consistency_raw = min(consistency_raw, 20)
-    consistency_score = 1 - (consistency_raw / 20)
-    raw_risk += consistency_raw
-
-    overall_score = 1 - (raw_risk / 100)
-
-    grade = (
-        "A"
-        if overall_score >= 0.80
-        else "B"
-        if overall_score >= 0.65
-        else "C"
-        if overall_score >= 0.50
-        else "D"
-        if overall_score >= 0.35
-        else "F"
-    )
-
-    return RiskScore(
-        overall_grade=grade,
-        overall_score=round(overall_score, 3),
-        collection_score=round(collection_score, 3),
-        sharing_score=round(sharing_score, 3),
-        consistency_score=round(consistency_score, 3),
-        high_risk_sdks=len(high_risk),
-        sells_data=policy_signals.get("sells_data", False),
-    )
+        signal_catalogue = {
+            s["signal_key"]: {
+                "tier": s["tier"],
+                "arc": s["arc"],
+                "score_penalty": s["score_penalty"],
+                "title": s["title"],
+            }
+            for s in SIGNALS
+        }
+    return compute_score_from_signals(signals, signal_catalogue, sdk_matches)

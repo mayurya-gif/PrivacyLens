@@ -1,4 +1,11 @@
-import type { AppProfile, RiskScore, SearchResult } from "./types";
+import type {
+  AppProfile,
+  PeerComparison,
+  PolicyChange,
+  RiskScore,
+  SearchResult,
+  SignalGroup,
+} from "./types";
 import {
   ANALYSIS_POLL_INTERVAL_MS,
   ANALYSIS_POLL_MAX_ATTEMPTS,
@@ -110,6 +117,29 @@ export async function getScoreHistory(bundleId: string): Promise<RiskScore[]> {
     `/apps/${encodeURIComponent(bundleId)}/scores/history`,
     { cache: "no-store" }
   );
+}
+
+export async function getAppSignals(bundleId: string): Promise<SignalGroup> {
+  return fetchJSON<SignalGroup>(`/apps/${encodeURIComponent(bundleId)}/signals`, {
+    cache: "no-store",
+  });
+}
+
+export async function getPolicyChanges(bundleId: string): Promise<PolicyChange[]> {
+  return fetchJSON<PolicyChange[]>(`/apps/${encodeURIComponent(bundleId)}/changes`, {
+    cache: "no-store",
+  });
+}
+
+export async function getPeerComparison(bundleId: string): Promise<PeerComparison | null> {
+  try {
+    return await fetchJSON<PeerComparison>(
+      `/apps/${encodeURIComponent(bundleId)}/peers`,
+      { cache: "no-store" }
+    );
+  } catch {
+    return null;
+  }
 }
 
 export async function searchApps(query: string): Promise<SearchResult[]> {

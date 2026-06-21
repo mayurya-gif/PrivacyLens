@@ -15,6 +15,14 @@ struct AppDetailView: View {
             VStack(spacing: DS.sectionSpacing) {
                 heroSection
 
+                if let score = viewModel.riskScore, let verdict = score.verdict, !verdict.isEmpty {
+                    VerdictBanner(verdict: verdict, grade: score.overallGrade)
+                }
+
+                if viewModel.signalGroup?.hasCritical == true {
+                    CriticalAlertStrip(signals: viewModel.signalGroup!.critical)
+                }
+
                 if !viewModel.criticalFlags.isEmpty {
                     DiscrepancyBanner(flags: viewModel.criticalFlags)
                 }
@@ -26,8 +34,19 @@ struct AppDetailView: View {
                 ScoreHistoryChartView(history: viewModel.scoreHistory)
 
                 arcBreakdownSection
-                trackersSection
-                policySection
+
+                if let group = viewModel.signalGroup, group.totalThreats > 0 || !group.info.isEmpty {
+                    CardSection(title: "What we found") {
+                        SignalTierView(group: group)
+                    }
+                }
+
+                if let peer = viewModel.peerComparison {
+                    PeerComparisonView(peer: peer)
+                }
+
+                ChangeTimelineView(changes: viewModel.policyChanges)
+
                 dataTypesSection
 
                 disclaimer
@@ -50,7 +69,8 @@ struct AppDetailView: View {
             policySignals: viewModel.policySignals,
             sdkMatches: viewModel.sdkMatches,
             discrepancies: viewModel.discrepancies,
-            dataTypes: viewModel.dataTypes
+            dataTypes: viewModel.dataTypes,
+            scoreBreakdown: viewModel.scoreBreakdown
         )
     }
 
@@ -59,11 +79,6 @@ struct AppDetailView: View {
             if let score = viewModel.riskScore {
                 GradeRingView(score: score, size: 200)
                     .padding(.top, 8)
-                Text(verdictText(score))
-                    .font(DS.bodyFont)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
             } else if viewModel.isLoading {
                 ProgressView().padding(60)
             }
@@ -120,55 +135,6 @@ struct AppDetailView: View {
         }
     }
 
-    private var trackersSection: some View {
-        CardSection(title: "Third-party trackers") {
-            if viewModel.sdkMatches.isEmpty {
-                Text("No known trackers detected in declared SDK list.")
-                    .font(DS.bodyFont).foregroundStyle(.secondary).padding()
-            } else {
-                ForEach(viewModel.sdkMatches) { sdk in
-                    TrackerRow(sdk: sdk)
-                    if sdk.id != viewModel.sdkMatches.last?.id {
-                        Divider().padding(.leading, 16)
-                    }
-                }
-            }
-        }
-    }
-
-    private var policySection: some View {
-        CardSection(title: "Privacy policy signals") {
-            if let signals = viewModel.policySignals {
-                PolicySignalRow(label: "Sells your data", isRisk: signals.sellsData == true,
-                                value: signals.sellsData == true ? "Yes" : "No")
-                Divider().padding(.leading, 16)
-                PolicySignalRow(label: "Data retention",
-                                isRisk: signals.retentionPeriod == "indefinitely",
-                                value: signals.retentionPeriod ?? "Not stated")
-                Divider().padding(.leading, 16)
-                PolicySignalRow(label: "Opt-out available", isRisk: signals.hasOptOut != true,
-                                value: signals.hasOptOut == true ? "Yes" : "No")
-                Divider().padding(.leading, 16)
-                PolicySignalRow(label: "International transfers",
-                                isRisk: signals.transfersInternationally == true,
-                                value: signals.transfersInternationally == true ? "Yes" : "No")
-
-                if let flags = signals.redFlags, !flags.isEmpty {
-                    Divider().padding(.leading, 16)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Red flags").font(DS.captionFont).foregroundStyle(.secondary)
-                            .padding(.leading, 16).padding(.top, 8)
-                        ForEach(flags, id: \.self) { flag in
-                            Label(flag, systemImage: "exclamationmark.triangle.fill")
-                                .font(DS.captionFont).foregroundStyle(DS.gradeColor("F"))
-                                .padding(.horizontal, 16).padding(.vertical, 4)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     private var dataTypesSection: some View {
         CardSection(title: "Data types collected") {
             if viewModel.dataTypes.isEmpty {
@@ -191,16 +157,6 @@ struct AppDetailView: View {
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .padding(.horizontal, DS.pagePadding)
-    }
-
-    private func verdictText(_ score: RiskScore) -> String {
-        switch score.overallGrade {
-        case "A": return "This app respects your privacy. Minimal data collected, no known trackers."
-        case "B": return "Good privacy practices with minor concerns. Generally safe to use."
-        case "C": return "Mixed privacy signals. Review what data this app collects before continuing."
-        case "D": return "Several privacy concerns. This app collects significant data and shares it widely."
-        default:  return "Serious privacy risks. This app sells your data or has major policy inconsistencies."
-        }
     }
 
     private func collectionDescription(_ score: RiskScore) -> String {
@@ -310,6 +266,46 @@ struct KpiInsightSheet: View {
                     Text(insight.summary)
                         .font(DS.bodyFont)
                         .foregroundStyle(.secondary)
+
+                    if let calculation = insight.calculation {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("HOW THIS SCORE WAS CALCULATED")
+                                .font(DS.captionFont)
+                                .foregroundStyle(.secondary)
+                            Text(calculation.formula)
+                                .font(DS.monoFont)
+                                .foregroundStyle(.primary)
+                            ForEach(calculation.lines) { line in
+                                HStack(alignment: .top) {
+                                    Text(line.label)
+                                        .font(DS.bodyFont)
+                                        .foregroundStyle(.secondary)
+                                    Spacer(minLength: 12)
+                                    Text("+\(Int(line.points)) pts")
+                                        .font(DS.monoFont)
+                                }
+                            }
+                            Divider()
+                            HStack {
+                                Text("Total risk points")
+                                    .font(DS.captionFont)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("\(Int(calculation.riskPoints)) / \(Int(calculation.maxRiskPoints))")
+                                    .font(DS.monoFont)
+                            }
+                            HStack {
+                                Text("Resulting score")
+                                    .font(DS.bodyFont.weight(.medium))
+                                Spacer()
+                                Text("\(calculation.scorePercent)%")
+                                    .font(DS.monoFont.weight(.semibold))
+                            }
+                        }
+                        .padding(DS.cardPadding)
+                        .background(Color(.tertiarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+                    }
 
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(insight.bullets, id: \.self) { bullet in

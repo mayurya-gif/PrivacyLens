@@ -83,6 +83,24 @@ actor APIClient {
         try await get(url: Endpoints.appProfile(bundleId: bundleId))
     }
 
+    func getSignals(bundleId: String) async throws -> SignalGroup {
+        try await get(url: Endpoints.appSignals(bundleId: bundleId))
+    }
+
+    func getChanges(bundleId: String) async throws -> [PolicyChange] {
+        try await get(url: Endpoints.appChanges(bundleId: bundleId))
+    }
+
+    func getPeers(bundleId: String) async throws -> PeerComparison {
+        try await get(url: Endpoints.appPeers(bundleId: bundleId))
+    }
+
+    func registerDeviceToken(_ token: String) async throws {
+        struct Body: Encodable { let token: String }
+        struct EmptyResponse: Decodable {}
+        let _: EmptyResponse = try await post(url: Endpoints.registerDevice(), body: Body(token: token))
+    }
+
     private func get<T: Decodable>(url: URL) async throws -> T {
         let (data, response) = try await session.data(from: url)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }

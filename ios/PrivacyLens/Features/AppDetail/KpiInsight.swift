@@ -22,6 +22,7 @@ struct KpiInsight: Identifiable {
     let summary: String
     let bullets: [String]
     let details: [KpiDetail]
+    let calculation: KpiScoreBreakdown?
 
     var id: String { kind.rawValue }
 }
@@ -32,7 +33,8 @@ enum KpiInsightBuilder {
         policySignals: PolicySignals?,
         sdkMatches: [SdkMatch],
         discrepancies: [Discrepancy],
-        dataTypes: [DataTypeItem]
+        dataTypes: [DataTypeItem],
+        scoreBreakdown: ScoreBreakdown?
     ) -> [KpiKind: KpiInsight] {
         let signals = policySignals
         let highRisk = sdkMatches.filter { $0.riskLevel == "high" }
@@ -45,9 +47,9 @@ enum KpiInsightBuilder {
                 title: "Data collected",
                 summary: collectionSummary(score.collectionScore),
                 bullets: [
-                    "Based on the App Store Privacy Nutrition Label.",
-                    "Higher scores mean fewer sensitive data types are collected or linked to you.",
-                    "Linked data can be tied to your identity across apps and websites."
+                    "Each sensitive App Store data type adds risk points (up to 40 total).",
+                    "Cross-app tracking adds 15 risk points when declared.",
+                    "Higher percentages mean fewer sensitive types and less tracking."
                 ],
                 details: [
                     KpiDetail(label: "Score", value: pct(score.collectionScore)),
@@ -63,16 +65,17 @@ enum KpiInsightBuilder {
                             ? "None declared as linked"
                             : linkedTypes.map(\.name).joined(separator: ", ")
                     )
-                ]
+                ],
+                calculation: scoreBreakdown?.collection
             ),
             .sharing: KpiInsight(
                 kind: .sharing,
                 title: "Sharing",
                 summary: sharingSummary(score.sharingScore),
                 bullets: [
-                    "Measures third-party sharing with ad networks and partners.",
-                    "High-risk SDKs increase sharing risk.",
-                    "International transfers also affect this score."
+                    "Data sale disclosures, high-risk SDKs, and international transfers add risk points.",
+                    "Maximum sharing risk is capped at 40 points before converting to a percentage.",
+                    "Higher percentages mean less third-party sharing exposure."
                 ],
                 details: [
                     KpiDetail(label: "Score", value: pct(score.sharingScore)),
@@ -88,16 +91,17 @@ enum KpiInsightBuilder {
                         label: "International transfers",
                         value: signals?.transfersInternationally == true ? "Disclosed in policy" : "Not disclosed"
                     )
-                ]
+                ],
+                calculation: scoreBreakdown?.sharing
             ),
             .transparency: KpiInsight(
                 kind: .transparency,
                 title: "Transparency",
                 summary: transparencySummary(score.consistencyScore),
                 bullets: [
-                    "Compares App Store label claims against the privacy policy.",
-                    "Flags hidden tracking, undisclosed SDKs, or missing opt-outs.",
-                    "Higher scores mean fewer critical inconsistencies."
+                    "Each critical label/policy mismatch adds 8 risk points (max 16).",
+                    "Missing opt-out language adds 4 risk points.",
+                    "Maximum transparency risk is capped at 20 points before converting to a percentage."
                 ],
                 details: [
                     KpiDetail(label: "Score", value: pct(score.consistencyScore)),
@@ -112,7 +116,8 @@ enum KpiInsightBuilder {
                             ? "No discrepancies detected"
                             : discrepancies.compactMap(\.description).joined(separator: "; ")
                     )
-                ]
+                ],
+                calculation: scoreBreakdown?.transparency
             ),
             .highRiskTrackers: KpiInsight(
                 kind: .highRiskTrackers,
@@ -121,8 +126,8 @@ enum KpiInsightBuilder {
                     ? "No high-risk advertising or fingerprinting SDKs were matched."
                     : "\(score.highRiskSdks) high-risk tracker\(score.highRiskSdks == 1 ? "" : "s") matched.",
                 bullets: [
-                    "Cross-referenced against Exodus and DuckDuckGo tracker lists.",
-                    "High-risk categories include advertising, profiling, and fingerprinting.",
+                    "Count of SDKs classified as high-risk (advertising, profiling, fingerprinting).",
+                    "Each high-risk tracker adds 5 risk points toward the Sharing score (max 15).",
                     "Undeclared trackers are flagged as discrepancies."
                 ],
                 details: [
@@ -135,12 +140,11 @@ enum KpiInsightBuilder {
                                 .joined(separator: ", ")
                     ),
                     KpiDetail(
-                        label: "All SDK matches",
-                        value: sdkMatches.isEmpty
-                            ? "No SDK matches"
-                            : sdkMatches.compactMap(\.sdkName).joined(separator: ", ")
+                        label: "Sharing impact",
+                        value: "\(min(score.highRiskSdks * 5, 15)) / 15 risk pts"
                     )
-                ]
+                ],
+                calculation: highRiskCalculation(scoreBreakdown: scoreBreakdown, score: score)
             ),
             .sellsData: KpiInsight(
                 kind: .sellsData,
@@ -149,26 +153,63 @@ enum KpiInsightBuilder {
                     ? "The privacy policy discloses sale or monetization of personal data."
                     : "No explicit data sale language was found in the privacy policy.",
                 bullets: [
-                    "Derived from NLP analysis of the published privacy policy.",
-                    "Includes selling personal information or data broker language.",
-                    "Undisclosed sales reduce transparency score."
+                    "Boolean signal from privacy policy NLP analysis.",
+                    "When true, adds 20 risk points toward the Sharing score.",
+                    "Undisclosed sales also trigger critical transparency flags."
                 ],
                 details: [
                     KpiDetail(label: "Policy states sale", value: score.sellsData ? "Yes" : "No"),
+                    KpiDetail(
+                        label: "Sharing impact",
+                        value: score.sellsData ? "20 / 20 risk pts" : "0 / 20 risk pts"
+                    ),
                     KpiDetail(label: "Retention period", value: signals?.retentionPeriod ?? "Not stated"),
                     KpiDetail(
                         label: "Do-not-sell opt-out",
                         value: signals?.hasOptOut == true ? "Available" : "Not found or not stated"
-                    ),
-                    KpiDetail(
-                        label: "Related red flags",
-                        value: (signals?.redFlags?.isEmpty == false)
-                            ? signals!.redFlags!.joined(separator: "; ")
-                            : "None"
                     )
-                ]
+                ],
+                calculation: sellsDataCalculation(scoreBreakdown: scoreBreakdown, score: score)
             )
         ]
+    }
+
+    private static func highRiskCalculation(
+        scoreBreakdown: ScoreBreakdown?,
+        score: RiskScore
+    ) -> KpiScoreBreakdown? {
+        guard let sharing = scoreBreakdown?.sharing else { return nil }
+        let lines = sharing.lines.filter { $0.label.localizedCaseInsensitiveContains("high-risk") }
+        let points = lines.reduce(0) { $0 + $1.points }
+        return KpiScoreBreakdown(
+            riskPoints: points,
+            maxRiskPoints: 15,
+            score: score.sharingScore,
+            scorePercent: Int(score.sharingScore * 100),
+            formula: "Each high-risk tracker adds 5 risk points to Sharing (max 15 pts).",
+            lines: lines.isEmpty
+                ? [ScoreBreakdownLine(label: "No high-risk tracker penalty applied", points: 0)]
+                : lines
+        )
+    }
+
+    private static func sellsDataCalculation(
+        scoreBreakdown: ScoreBreakdown?,
+        score: RiskScore
+    ) -> KpiScoreBreakdown? {
+        guard let sharing = scoreBreakdown?.sharing else { return nil }
+        let lines = sharing.lines.filter { $0.label.localizedCaseInsensitiveContains("data sale") }
+        let points = lines.reduce(0) { $0 + $1.points }
+        return KpiScoreBreakdown(
+            riskPoints: points,
+            maxRiskPoints: 20,
+            score: score.sharingScore,
+            scorePercent: Int(score.sharingScore * 100),
+            formula: "Data sale disclosure adds 20 risk points to the Sharing score.",
+            lines: lines.isEmpty
+                ? [ScoreBreakdownLine(label: "No data sale penalty applied", points: 0)]
+                : lines
+        )
     }
 
     private static func pct(_ score: Double) -> String {

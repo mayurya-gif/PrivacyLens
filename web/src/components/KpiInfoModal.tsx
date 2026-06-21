@@ -37,10 +37,12 @@ export function KpiInfoModal({ insight, onClose }: KpiInfoModalProps) {
 
   if (!insight) return null;
 
+  const calculation = insight.calculation;
+
   return (
     <dialog
       ref={dialogRef}
-      className="fixed inset-0 z-50 m-auto w-[min(100%-2rem,28rem)] max-h-[85vh] overflow-hidden rounded-2xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-black/40 open:flex open:flex-col dark:border-zinc-800 dark:bg-zinc-950"
+      className="fixed inset-0 z-50 m-auto w-[min(100%-2rem,32rem)] max-h-[85vh] overflow-hidden rounded-2xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-black/40 open:flex open:flex-col dark:border-zinc-800 dark:bg-zinc-950"
       onClick={(e) => {
         if (e.target === dialogRef.current) dialogRef.current?.close();
       }}
@@ -61,6 +63,46 @@ export function KpiInfoModal({ insight, onClose }: KpiInfoModalProps) {
       </div>
 
       <div className="overflow-y-auto px-5 py-4">
+        {calculation && (
+          <div className="mb-5 space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/30">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+              How this score was calculated
+            </p>
+            <p className="font-mono text-sm text-zinc-700 dark:text-zinc-300">
+              {calculation.formula}
+            </p>
+            <div className="space-y-2">
+              {calculation.lines.map((line) => (
+                <div
+                  key={line.label}
+                  className="flex items-start justify-between gap-3 text-sm"
+                >
+                  <span className="text-zinc-600 dark:text-zinc-400">{line.label}</span>
+                  <span className="shrink-0 font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                    +{line.points} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-500">Total risk points</span>
+                <span className="font-mono font-medium">
+                  {calculation.riskPoints} / {calculation.maxRiskPoints}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  Resulting score
+                </span>
+                <span className="font-mono text-base font-semibold">
+                  {calculation.scorePercent}%
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <ul className="mb-5 space-y-2">
           {insight.bullets.map((bullet) => (
             <li
