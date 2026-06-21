@@ -2,40 +2,62 @@ import SwiftUI
 
 struct SignalTierView: View {
     let group: SignalGroup
+    var isPremium: Bool = true
+    var onUpgrade: (() -> Void)?
+
+    private var gatedGroup: SignalGroup {
+        guard !isPremium else { return group }
+        let allSignals = group.critical + group.high + group.medium + group.info
+        let topThree = Array(allSignals.prefix(3))
+        return SignalGroup(
+            critical: topThree.filter { $0.tier == .critical },
+            high: topThree.filter { $0.tier == .high },
+            medium: topThree.filter { $0.tier == .medium },
+            info: topThree.filter { $0.tier == .info }
+        )
+    }
 
     var body: some View {
         VStack(spacing: DS.cardSpacing) {
-            if !group.critical.isEmpty {
+            if !gatedGroup.critical.isEmpty {
                 TierSection(
                     title: "Critical",
-                    signals: group.critical,
+                    signals: gatedGroup.critical,
                     accentColor: Color(hex: "#FF3B30"),
                     icon: "exclamationmark.triangle.fill"
                 )
             }
-            if !group.high.isEmpty {
+            if !gatedGroup.high.isEmpty {
                 TierSection(
                     title: "High concern",
-                    signals: group.high,
+                    signals: gatedGroup.high,
                     accentColor: Color(hex: "#FF9500"),
                     icon: "exclamationmark.circle.fill"
                 )
             }
-            if !group.medium.isEmpty {
+            if !gatedGroup.medium.isEmpty {
                 TierSection(
                     title: "Worth reviewing",
-                    signals: group.medium,
+                    signals: gatedGroup.medium,
                     accentColor: Color(hex: "#FFD60A"),
                     icon: "info.circle.fill"
                 )
             }
-            if !group.info.isEmpty {
+            if !gatedGroup.info.isEmpty {
                 TierSection(
                     title: "Informational",
-                    signals: group.info,
+                    signals: gatedGroup.info,
                     accentColor: Color(hex: "#34C759"),
                     icon: "checkmark.circle.fill"
                 )
+            }
+            if !isPremium, group.totalThreats + group.info.count > 3, let onUpgrade {
+                Button("See all \(group.totalThreats) signals — Upgrade to Pro") {
+                    onUpgrade()
+                }
+                .font(DS.captionFont.weight(.medium))
+                .foregroundStyle(Color(hex: "#007AFF"))
+                .padding(.horizontal, DS.pagePadding)
             }
         }
     }

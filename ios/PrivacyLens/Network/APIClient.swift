@@ -51,6 +51,18 @@ actor APIClient {
         return try await pollUntilComplete(bundleId: bundleId)
     }
 
+    func reanalyzeApp(bundleId: String) async throws -> AppProfile {
+        let initial: AppProfile = try await postEmpty(url: Endpoints.reanalyze(bundleId: bundleId))
+        if initial.analysisStatus == "complete" {
+            return initial
+        }
+        return try await pollUntilComplete(bundleId: bundleId)
+    }
+
+    func listAnalyzedApps(limit: Int = 50, offset: Int = 0) async throws -> AnalyzedAppsList {
+        try await get(url: Endpoints.analyzedApps(limit: limit, offset: offset))
+    }
+
     func pollUntilComplete(bundleId: String, maxAttempts: Int = 30) async throws -> AppProfile {
         for _ in 0..<maxAttempts {
             try await Task.sleep(for: .seconds(2))
@@ -101,6 +113,88 @@ actor APIClient {
         let _: EmptyResponse = try await post(url: Endpoints.registerDevice(), body: Body(token: token))
     }
 
+    func getHealthScore(bundleIds: [String]) async throws -> HealthScore {
+        try await post(url: Endpoints.healthScore(), body: bundleIds)
+    }
+
+    func registerEmailForBreaches(email: String, deviceToken: String) async throws -> BreachSummary {
+        struct Body: Encodable {
+            let email: String
+            let deviceToken: String
+        }
+        return try await post(
+            url: Endpoints.registerBreachEmail(),
+            body: Body(email: email, deviceToken: deviceToken)
+        )
+    }
+
+    func getBreachResults(deviceToken: String) async throws -> [BreachResult] {
+        try await get(url: Endpoints.breachResults(deviceToken: deviceToken))
+    }
+
+    func getRecommendations(bundleId: String) async throws -> [AppRecommendation] {
+        try await get(url: Endpoints.recommendations(bundleId: bundleId))
+    }
+
+    func getFamilyScan(bundleId: String) async throws -> [FamilySafetySignal] {
+        try await get(url: Endpoints.familyScan(bundleId: bundleId))
+    }
+
+    func getRightsRequestTypes() async throws -> [RightsRequestType] {
+        try await get(url: Endpoints.rightsTypes())
+    }
+
+    func generateRightsRequest(
+        bundleId: String,
+        requestType: String,
+        userName: String,
+        userEmail: String
+    ) async throws -> RightsTemplate {
+        struct Body: Encodable {
+            let bundleId: String
+            let requestType: String
+            let userName: String
+            let userEmail: String
+        }
+        return try await post(
+            url: Endpoints.rightsGenerate(),
+            body: Body(bundleId: bundleId, requestType: requestType, userName: userName, userEmail: userEmail)
+        )
+    }
+
+    func startDataRemoval(
+        deviceToken: String,
+        firstName: String,
+        lastName: String,
+        city: String,
+        state: String,
+        birthYear: Int
+    ) async throws -> RemovalStatus {
+        struct Body: Encodable {
+            let deviceToken: String
+            let firstName: String
+            let lastName: String
+            let city: String
+            let state: String
+            let birthYear: Int
+        }
+        return try await post(
+            url: Endpoints.removalStart(),
+            body: Body(
+                deviceToken: deviceToken,
+                firstName: firstName,
+                lastName: lastName,
+                city: city,
+                state: state,
+                birthYear: birthYear
+            )
+        )
+    }
+
+    func getRemovalStatus(deviceToken: String) async throws -> RemovalStatus {
+        try await get(url: Endpoints.removalStatus(deviceToken: deviceToken))
+    }
+
     private func get<T: Decodable>(url: URL) async throws -> T {
         let (data, response) = try await session.data(from: url)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
@@ -119,6 +213,21 @@ actor APIClient {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
+        guard (200...299).contains(http.statusCode) else {
+            throw parseHTTPError(statusCode: http.statusCode, data: data)
+        }
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decodingError
+        }
+    }
+
+    private func postEmpty<T: Decodable>(url: URL) async throws -> T {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
         guard (200...299).contains(http.statusCode) else {

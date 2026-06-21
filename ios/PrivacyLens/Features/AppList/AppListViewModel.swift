@@ -5,6 +5,7 @@ import SwiftData
 @Observable
 final class AppListViewModel {
     var apps: [AppProfile] = []
+    var healthScore: HealthScore?
     var isLoading = false
     var errorMessage: String?
 
@@ -48,6 +49,16 @@ final class AppListViewModel {
             }
         }
         apps = loaded
+        await loadHealthScore()
+    }
+
+    private func loadHealthScore() async {
+        let bundleIds = apps.map(\.bundleId)
+        guard !bundleIds.isEmpty else {
+            healthScore = nil
+            return
+        }
+        healthScore = try? await APIClient.shared.getHealthScore(bundleIds: bundleIds)
     }
 
     @MainActor

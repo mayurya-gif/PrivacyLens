@@ -115,6 +115,30 @@ export function KpiInfoModal({ insight, onClose }: KpiInfoModalProps) {
           ))}
         </ul>
 
+        {insight.informationalSdkList && insight.informationalSdkList.items.length > 0 && (
+          <div className="mb-5 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <p className="text-xs font-medium uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
+              {insight.informationalSdkList.title}
+            </p>
+            <ul className="space-y-1.5">
+              {insight.informationalSdkList.items.map((item) => (
+                <li
+                  key={item}
+                  className="flex gap-2 text-sm text-zinc-700 dark:text-zinc-300"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            {insight.informationalSdkList.footnote && (
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                {insight.informationalSdkList.footnote}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="space-y-3 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/50">
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
             For this app

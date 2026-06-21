@@ -23,8 +23,15 @@ struct KpiInsight: Identifiable {
     let bullets: [String]
     let details: [KpiDetail]
     let calculation: KpiScoreBreakdown?
+    let informationalSdkList: InformationalSdkList?
 
     var id: String { kind.rawValue }
+}
+
+struct InformationalSdkList {
+    let title: String
+    let items: [String]
+    let footnote: String?
 }
 
 enum KpiInsightBuilder {
@@ -32,6 +39,7 @@ enum KpiInsightBuilder {
         score: RiskScore,
         policySignals: PolicySignals?,
         sdkMatches: [SdkMatch],
+        analyticsSdks: [SdkMatch],
         discrepancies: [Discrepancy],
         dataTypes: [DataTypeItem],
         scoreBreakdown: ScoreBreakdown?
@@ -40,6 +48,7 @@ enum KpiInsightBuilder {
         let highRisk = sdkMatches.filter { $0.riskLevel == "high" }
         let linkedTypes = dataTypes.filter(\.linked)
         let critical = discrepancies.filter { $0.severity == "critical" }
+        let analyticsList = analyticsSdks.map(formatAnalyticsSdk)
 
         return [
             .dataCollected: KpiInsight(
@@ -66,21 +75,29 @@ enum KpiInsightBuilder {
                             : linkedTypes.map(\.name).joined(separator: ", ")
                     )
                 ],
-                calculation: scoreBreakdown?.collection
+                calculation: scoreBreakdown?.collection,
+                informationalSdkList: nil
             ),
             .sharing: KpiInsight(
                 kind: .sharing,
-                title: "Sharing",
+                title: "Shared with others",
                 summary: sharingSummary(score.sharingScore),
                 bullets: [
                     "Data sale disclosures, high-risk SDKs, and international transfers add risk points.",
                     "Maximum sharing risk is capped at 40 points before converting to a percentage.",
+                    "Analytics SDKs collect usage data but carry no threat penalty — listed below for transparency.",
                     "Higher percentages mean less third-party sharing exposure."
                 ],
                 details: [
                     KpiDetail(label: "Score", value: pct(score.sharingScore)),
                     KpiDetail(label: "Third-party SDKs detected", value: String(sdkMatches.count)),
                     KpiDetail(label: "High-risk trackers", value: String(score.highRiskSdks)),
+                    KpiDetail(
+                        label: "Analytics SDKs",
+                        value: analyticsList.isEmpty
+                            ? "None detected"
+                            : "\(analyticsList.count) detected (informational only)"
+                    ),
                     KpiDetail(
                         label: "Named in policy",
                         value: (signals?.namedThirdParties?.isEmpty == false)
@@ -92,7 +109,12 @@ enum KpiInsightBuilder {
                         value: signals?.transfersInternationally == true ? "Disclosed in policy" : "Not disclosed"
                     )
                 ],
-                calculation: scoreBreakdown?.sharing
+                calculation: scoreBreakdown?.sharing,
+                informationalSdkList: analyticsList.isEmpty ? nil : InformationalSdkList(
+                    title: "Analytics SDKs (not scored as threats)",
+                    items: analyticsList,
+                    footnote: "These tools measure app usage and performance. They are listed for transparency and do not reduce the sharing score."
+                )
             ),
             .transparency: KpiInsight(
                 kind: .transparency,
@@ -117,7 +139,8 @@ enum KpiInsightBuilder {
                             : discrepancies.compactMap(\.description).joined(separator: "; ")
                     )
                 ],
-                calculation: scoreBreakdown?.transparency
+                calculation: scoreBreakdown?.transparency,
+                informationalSdkList: nil
             ),
             .highRiskTrackers: KpiInsight(
                 kind: .highRiskTrackers,
@@ -144,7 +167,8 @@ enum KpiInsightBuilder {
                         value: "\(min(score.highRiskSdks * 5, 15)) / 15 risk pts"
                     )
                 ],
-                calculation: highRiskCalculation(scoreBreakdown: scoreBreakdown, score: score)
+                calculation: highRiskCalculation(scoreBreakdown: scoreBreakdown, score: score),
+                informationalSdkList: nil
             ),
             .sellsData: KpiInsight(
                 kind: .sellsData,
@@ -169,9 +193,18 @@ enum KpiInsightBuilder {
                         value: signals?.hasOptOut == true ? "Available" : "Not found or not stated"
                     )
                 ],
-                calculation: sellsDataCalculation(scoreBreakdown: scoreBreakdown, score: score)
+                calculation: sellsDataCalculation(scoreBreakdown: scoreBreakdown, score: score),
+                informationalSdkList: nil
             )
         ]
+    }
+
+    private static func formatAnalyticsSdk(_ sdk: SdkMatch) -> String {
+        let name = sdk.sdkName ?? sdk.dataSharedWith ?? "Unknown"
+        if let shared = sdk.dataSharedWith, shared != sdk.sdkName {
+            return "\(name) (data to \(shared))"
+        }
+        return name
     }
 
     private static func highRiskCalculation(

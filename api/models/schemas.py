@@ -99,6 +99,7 @@ class AppProfileSchema(BaseModel):
     discrepancies: list[DiscrepancySchema] = Field(default_factory=list)
     data_types: list[DataTypeItem] = Field(default_factory=list, alias="dataTypes")
     score_breakdown: ScoreBreakdownSchema | None = Field(default=None, alias="scoreBreakdown")
+    analytics_sdks: list[SdkMatchSchema] = Field(default_factory=list, alias="analyticsSdks")
     analysis_status: str = Field(default="complete", alias="analysisStatus")
     job_id: str | None = Field(default=None, alias="jobId")
 
@@ -173,6 +174,27 @@ class SearchResultSchema(BaseModel):
     developer_name: str | None = Field(default=None, alias="developerName")
     icon_url: str | None = Field(default=None, alias="iconUrl")
     category: str | None = None
+
+
+class AnalyzedAppSummarySchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    bundle_id: str = Field(alias="bundleId")
+    app_name: str = Field(alias="appName")
+    developer_name: str | None = Field(default=None, alias="developerName")
+    icon_url: str | None = Field(default=None, alias="iconUrl")
+    category: str | None = None
+    last_analyzed_at: datetime | None = Field(default=None, alias="lastAnalyzedAt")
+    overall_grade: str | None = Field(default=None, alias="overallGrade")
+    overall_score: float | None = Field(default=None, alias="overallScore")
+    analysis_status: str = Field(default="complete", alias="analysisStatus")
+
+
+class AnalyzedAppsListSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    apps: list[AnalyzedAppSummarySchema]
+    total: int
 
 
 class HealthResponse(BaseModel):

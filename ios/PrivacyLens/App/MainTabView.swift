@@ -10,9 +10,24 @@ struct MainTabView: View {
                     Label("Watchlist", systemImage: "shield.lefthalf.filled")
                 }
 
+            HistoryView()
+                .tabItem {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                }
+
             AlertsView()
                 .tabItem {
                     Label("Alerts", systemImage: "bell")
+                }
+
+            BreachMonitorView()
+                .tabItem {
+                    Label("Breaches", systemImage: "envelope.badge.shield.half.filled")
+                }
+
+            ToolsView()
+                .tabItem {
+                    Label("Tools", systemImage: "wrench.and.screwdriver")
                 }
         }
         .task {

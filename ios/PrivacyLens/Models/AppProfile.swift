@@ -13,6 +13,7 @@ struct AppProfile: Codable, Identifiable, Hashable {
     let riskScore: RiskScore?
     let policySignals: PolicySignals?
     let sdkMatches: [SdkMatch]?
+    let analyticsSdks: [SdkMatch]?
     let discrepancies: [Discrepancy]?
     let dataTypes: [DataTypeItem]?
     let scoreBreakdown: ScoreBreakdown?

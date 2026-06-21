@@ -65,6 +65,16 @@ struct AppListView: View {
                         .padding(.horizontal, DS.pagePadding)
                 }
 
+                if let health = viewModel.healthScore {
+                    HealthScoreCard(health: health, isBlurred: !store.isPremium)
+                        .onTapGesture {
+                            if !store.isPremium {
+                                paywallReason = "Upgrade to PrivacyLens Pro for your full privacy health score."
+                                showPaywall = true
+                            }
+                        }
+                }
+
                 ForEach(viewModel.apps) { app in
                     NavigationLink(destination: AppDetailView(app: app)) {
                         AppRowCard(app: app)

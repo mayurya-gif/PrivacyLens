@@ -30,6 +30,10 @@ struct PaywallView: View {
                     FeatureRow(icon: "bell.badge", text: "Grade change alerts")
                     FeatureRow(icon: "chart.line.uptrend.xyaxis", text: "Full score history")
                     FeatureRow(icon: "infinity", text: "Unlimited watchlist apps")
+                    FeatureRow(icon: "envelope.badge.shield.half.filled", text: "Dark web breach monitoring")
+                    FeatureRow(icon: "person.crop.circle.badge.minus", text: "Data broker removal")
+                    FeatureRow(icon: "doc.text.fill", text: "GDPR & CCPA rights letters")
+                    FeatureRow(icon: "figure.2.and.child.holdinghands", text: "Family safety mode")
                 }
                 .padding(.horizontal, 32)
 

@@ -7,6 +7,7 @@ final class AppDetailViewModel {
     var riskScore: RiskScore?
     var policySignals: PolicySignals?
     var sdkMatches: [SdkMatch] = []
+    var analyticsSdks: [SdkMatch] = []
     var dataTypes: [DataTypeItem] = []
     var criticalFlags: [Discrepancy] = []
     var discrepancies: [Discrepancy] = []
@@ -15,7 +16,10 @@ final class AppDetailViewModel {
     var signalGroup: SignalGroup?
     var policyChanges: [PolicyChange] = []
     var peerComparison: PeerComparison?
+    var recommendations: [AppRecommendation] = []
+    var familySignals: [FamilySafetySignal] = []
     var isLoading = false
+    var isReanalyzing = false
     var errorMessage: String?
 
     init(app: AppProfile) {
@@ -23,6 +27,7 @@ final class AppDetailViewModel {
         self.riskScore = app.riskScore
         self.policySignals = app.policySignals
         self.sdkMatches = app.sdkMatches ?? []
+        self.analyticsSdks = app.analyticsSdks ?? []
         self.dataTypes = app.dataTypes ?? []
         self.criticalFlags = (app.discrepancies ?? []).filter { $0.severity == "critical" }
         self.discrepancies = app.discrepancies ?? []
@@ -49,10 +54,15 @@ final class AppDetailViewModel {
                 group.addTask { await self.loadSignals() }
                 group.addTask { await self.loadChanges() }
                 group.addTask { await self.loadPeers() }
+                group.addTask { await self.loadRecommendations() }
             }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Could not load privacy profile."
         }
+    }
+
+    func loadFamilySignals() async {
+        familySignals = (try? await APIClient.shared.getFamilyScan(bundleId: app.bundleId)) ?? []
     }
 
     private func loadScoreHistory() async {
@@ -75,13 +85,37 @@ final class AppDetailViewModel {
         peerComparison = try? await APIClient.shared.getPeers(bundleId: app.bundleId)
     }
 
+    private func loadRecommendations() async {
+        recommendations = (try? await APIClient.shared.getRecommendations(bundleId: app.bundleId)) ?? []
+    }
+
     private func apply(_ profile: AppProfile) {
         riskScore = profile.riskScore
         policySignals = profile.policySignals
         sdkMatches = profile.sdkMatches ?? []
+        analyticsSdks = profile.analyticsSdks ?? []
         dataTypes = profile.dataTypes ?? []
         criticalFlags = (profile.discrepancies ?? []).filter { $0.severity == "critical" }
         discrepancies = profile.discrepancies ?? []
         scoreBreakdown = profile.scoreBreakdown
+    }
+
+    func reanalyze() async {
+        isReanalyzing = true
+        errorMessage = nil
+        defer { isReanalyzing = false }
+        do {
+            let profile = try await APIClient.shared.reanalyzeApp(bundleId: app.bundleId)
+            apply(profile)
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await self.loadScoreHistory() }
+                group.addTask { await self.loadSignals() }
+                group.addTask { await self.loadChanges() }
+                group.addTask { await self.loadPeers() }
+                group.addTask { await self.loadRecommendations() }
+            }
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Re-analysis failed."
+        }
     }
 }

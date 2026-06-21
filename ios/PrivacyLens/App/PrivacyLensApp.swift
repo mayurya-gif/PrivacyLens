@@ -35,6 +35,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 
     func application(_: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         let tokenString = token.map { String(format: "%02.2hhx", $0) }.joined()
+        DeviceTokenStore.shared.save(tokenString)
         Task {
             try? await APIClient.shared.registerDeviceToken(tokenString)
         }

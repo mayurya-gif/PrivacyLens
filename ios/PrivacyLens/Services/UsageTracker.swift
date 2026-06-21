@@ -3,7 +3,9 @@ import Foundation
 enum FreemiumConfig {
     static let freeDailyAnalyses = 5
     static let freeWatchlistLimit = 5
-    static let proProductId = "com.privacylens.pro.monthly"
+    static let freeBreachEmailLimit = 1
+    static let proProductId = PrivacyLensProduct.monthlyID
+    static let proProductIds = PrivacyLensProduct.allIDs
 }
 
 final class UsageTracker {

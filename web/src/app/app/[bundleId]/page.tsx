@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { GradeRing } from "@/components/GradeRing";
 import { ScoreBreakdown } from "@/components/ScoreBreakdown";
-import { AnalyzeButton } from "@/components/SearchBar";
+import { ScoreMethodologySection } from "@/components/ScoreMethodologySection";
+import { AnalyzeButton, ReanalyzeButton } from "@/components/AnalyzeActionButton";
 import { AnalysisPending } from "@/components/AnalysisPending";
 import { VerdictBanner } from "@/components/VerdictBanner";
 import { CriticalAlertStrip } from "@/components/CriticalAlertStrip";
@@ -122,6 +123,7 @@ export default async function AppDetailPage({ params }: PageProps) {
               </a>
             )}
             {!score && !isAnalyzing && <AnalyzeButton bundleId={decodedId} />}
+            {score && !isAnalyzing && <ReanalyzeButton bundleId={decodedId} />}
           </div>
         </div>
         {score && <GradeRing score={score} size={120} className="sm:ml-auto" />}
@@ -138,6 +140,7 @@ export default async function AppDetailPage({ params }: PageProps) {
           )}
 
           <ScoreBreakdown profile={profile} />
+          <ScoreMethodologySection profile={profile} />
 
           <div className="space-y-8">
             <ScoreHistoryChart history={scoreHistory} />

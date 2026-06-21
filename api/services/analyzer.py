@@ -17,6 +17,7 @@ from api.models.app_profile import (
     SdkMatch,
 )
 from api.models.schemas import AppProfileSchema, DataTypeItem
+from api.services.analytics_sdks import list_analytics_sdks
 from api.services.app_signals import save_app_signals
 from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
 from api.services.change_monitor import snapshot_and_diff
@@ -324,6 +325,73 @@ async def get_app_profile(bundle_id: str, db: AsyncSession) -> AppProfileSchema 
     return await build_profile_response(profile, db, job_id=job_id)
 
 
+async def list_analyzed_apps(
+    db: AsyncSession,
+    *,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list["AnalyzedAppSummarySchema"], int]:
+    """Return apps with at least one completed analysis, newest first."""
+    from sqlalchemy import func
+
+    from api.models.schemas import AnalyzedAppSummarySchema
+
+    count_result = await db.execute(
+        select(func.count())
+        .select_from(AppProfile)
+        .where(AppProfile.last_analyzed_at.isnot(None))
+    )
+    total = count_result.scalar() or 0
+
+    result = await db.execute(
+        select(AppProfile)
+        .where(AppProfile.last_analyzed_at.isnot(None))
+        .order_by(AppProfile.last_analyzed_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    profiles = result.scalars().all()
+
+    summaries: list[AnalyzedAppSummarySchema] = []
+    for profile in profiles:
+        score_result = await db.execute(
+            select(RiskScoreModel)
+            .where(RiskScoreModel.bundle_id == profile.bundle_id)
+            .order_by(RiskScoreModel.computed_at.desc())
+            .limit(1)
+        )
+        score = score_result.scalar_one_or_none()
+        job_id = get_cached_job_id(profile.bundle_id)
+        analysis_status = _resolve_analysis_status(
+            profile.bundle_id, score is not None, job_id
+        )
+        summaries.append(
+            AnalyzedAppSummarySchema(
+                bundle_id=profile.bundle_id,
+                app_name=profile.app_name,
+                developer_name=profile.developer_name,
+                icon_url=profile.icon_url,
+                category=profile.category,
+                last_analyzed_at=profile.last_analyzed_at,
+                overall_grade=score.overall_grade if score else None,
+                overall_score=score.overall_score if score else None,
+                analysis_status=analysis_status,
+            )
+        )
+
+    return summaries, total
+
+
+async def reanalyze_app(
+    bundle_id: str, db: AsyncSession, *, sync: bool = False
+) -> tuple[AppProfileSchema, bool]:
+    """Re-run analysis for an app already in the database."""
+    result = await db.execute(select(AppProfile).where(AppProfile.bundle_id == bundle_id))
+    if result.scalar_one_or_none() is None:
+        raise ValueError(f"App not found: {bundle_id}")
+    return await start_app_analysis(bundle_id, db, sync=sync)
+
+
 async def get_score_history(
     bundle_id: str, db: AsyncSession, *, limit: int = 30
 ) -> list[RiskScoreModel]:
@@ -431,6 +499,18 @@ async def build_profile_response(
             ]
             score_breakdown = build_score_breakdown(signal_results, catalogue)
 
+    sdk_match_dicts = [
+        {
+            "sdk_name": s.sdk_name,
+            "tracker_category": s.tracker_category,
+            "risk_level": s.risk_level,
+            "data_shared_with": s.data_shared_with,
+        }
+        for s in sdks
+    ]
+    declared_sdks = (label.declared_sdks if label else None) or []
+    analytics_sdk_dicts = list_analytics_sdks(sdk_match_dicts, declared_sdks)
+
     return AppProfileSchema(
         bundle_id=profile.bundle_id,
         app_name=profile.app_name,
@@ -443,6 +523,7 @@ async def build_profile_response(
         risk_score=RiskScoreSchema.model_validate(score) if score else None,
         policy_signals=PolicySignalsSchema.model_validate(signals) if signals else None,
         sdk_matches=[SdkMatchSchema.model_validate(s) for s in sdks],
+        analytics_sdks=[SdkMatchSchema.model_validate(s) for s in analytics_sdk_dicts],
         discrepancies=[DiscrepancySchema.model_validate(d) for d in discs],
         data_types=data_types,
         score_breakdown=score_breakdown,

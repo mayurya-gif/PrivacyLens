@@ -14,6 +14,19 @@ enum Endpoints {
         baseURL.appendingPathComponent("apps/analyze")
     }
 
+    static func analyzedApps(limit: Int = 50, offset: Int = 0) -> URL {
+        var components = URLComponents(url: baseURL.appendingPathComponent("apps"), resolvingAgainstBaseURL: true)!
+        components.queryItems = [
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "offset", value: String(offset)),
+        ]
+        return components.url!
+    }
+
+    static func reanalyze(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/reanalyze")
+    }
+
     static func analysisStatus(bundleId: String) -> URL {
         baseURL.appendingPathComponent("apps/\(bundleId)/status")
     }
@@ -40,5 +53,51 @@ enum Endpoints {
 
     static func registerDevice() -> URL {
         baseURL.appendingPathComponent("devices/register")
+    }
+
+    static func healthScore() -> URL {
+        baseURL.appendingPathComponent("health-score")
+    }
+
+    static func breachResults(deviceToken: String) -> URL {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("breaches/results"),
+            resolvingAgainstBaseURL: true
+        )!
+        components.queryItems = [URLQueryItem(name: "deviceToken", value: deviceToken)]
+        return components.url!
+    }
+
+    static func registerBreachEmail() -> URL {
+        baseURL.appendingPathComponent("breaches/register-email")
+    }
+
+    static func recommendations(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/recommendations")
+    }
+
+    static func familyScan(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/family-scan")
+    }
+
+    static func rightsTypes() -> URL {
+        baseURL.appendingPathComponent("rights/types")
+    }
+
+    static func rightsGenerate() -> URL {
+        baseURL.appendingPathComponent("rights/generate")
+    }
+
+    static func removalStart() -> URL {
+        baseURL.appendingPathComponent("apps/removal/start")
+    }
+
+    static func removalStatus(deviceToken: String) -> URL {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("apps/removal/status"),
+            resolvingAgainstBaseURL: true
+        )!
+        components.queryItems = [URLQueryItem(name: "deviceToken", value: deviceToken)]
+        return components.url!
     }
 }

@@ -1,4 +1,4 @@
-import type { AppProfile, KpiScoreBreakdown, ScoreBreakdown } from "./types";
+import type { AppProfile, KpiScoreBreakdown, ScoreBreakdown, SdkMatch } from "./types";
 
 export type KpiId =
   | "data_collected"
@@ -14,6 +14,16 @@ export interface KpiInsight {
   bullets: string[];
   details: { label: string; value: string }[];
   calculation?: KpiScoreBreakdown;
+  /** Non-scoring SDKs shown for transparency (e.g. analytics). */
+  informationalSdkList?: { title: string; items: string[]; footnote?: string };
+}
+
+function formatAnalyticsSdk(sdk: SdkMatch): string {
+  const name = sdk.sdkName ?? sdk.dataSharedWith ?? "Unknown";
+  if (sdk.dataSharedWith && sdk.dataSharedWith !== sdk.sdkName) {
+    return `${name} (data to ${sdk.dataSharedWith})`;
+  }
+  return name;
 }
 
 function pct(score: number): string {
@@ -107,6 +117,7 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
   const breakdown = profile.scoreBreakdown;
   const signals = profile.policySignals;
   const highRisk = profile.sdkMatches.filter((s) => s.riskLevel === "high");
+  const analyticsSdks = profile.analyticsSdks ?? [];
   const linkedTypes = profile.dataTypes.filter((d) => d.linked);
   const criticalFlags = profile.discrepancies.filter((d) => d.severity === "critical");
 
@@ -141,11 +152,12 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
 
   const sharing: KpiInsight = {
     id: "sharing",
-    title: "Sharing",
+    title: "Shared with others",
     summary: sharingSummary(score.sharingScore),
     bullets: [
       "Data sale disclosures, high-risk SDKs, and international transfers add risk points.",
       "Maximum sharing risk is capped at 40 points before converting to a percentage.",
+      "Analytics SDKs collect usage data but carry no threat penalty — listed below for transparency.",
       "Higher percentages mean less third-party sharing exposure.",
     ],
     calculation: breakdownForKpi(breakdown, "sharing"),
@@ -153,6 +165,13 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
       { label: "Score", value: pct(score.sharingScore) },
       { label: "Third-party SDKs detected", value: String(profile.sdkMatches.length) },
       { label: "High-risk trackers", value: String(score.highRiskSdks) },
+      {
+        label: "Analytics SDKs",
+        value:
+          analyticsSdks.length > 0
+            ? `${analyticsSdks.length} detected (informational only)`
+            : "None detected",
+      },
       {
         label: "Named in policy",
         value:
@@ -165,6 +184,15 @@ export function buildKpiInsights(profile: AppProfile): Record<KpiId, KpiInsight>
         value: signals?.transfersInternationally ? "Disclosed in policy" : "Not disclosed",
       },
     ],
+    informationalSdkList:
+      analyticsSdks.length > 0
+        ? {
+            title: "Analytics SDKs (not scored as threats)",
+            items: analyticsSdks.map(formatAnalyticsSdk),
+            footnote:
+              "These tools measure app usage and performance. They are listed for transparency and do not reduce the sharing score.",
+          }
+        : undefined,
   };
 
   const transparency: KpiInsight = {

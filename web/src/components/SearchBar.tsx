@@ -4,15 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { analyzeApp, getAppProfile, searchApps } from "@/lib/api";
-import {
-  ANALYSIS_POLL_INTERVAL_MS,
-  ANALYSIS_POLL_MAX_ATTEMPTS,
-  isAnalysisComplete,
-  isAnalysisFailed,
-  waitForAnalysisPoll,
-} from "@/lib/polling";
+import { AnalyzeButton } from "@/components/AnalyzeActionButton";
+import { searchApps } from "@/lib/api";
 import type { SearchResult } from "@/lib/types";
 
 interface SearchBarProps {
@@ -116,56 +109,6 @@ export function SearchBar({
             </button>
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-export function AnalyzeButton({ bundleId }: { bundleId: string }) {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleAnalyze() {
-    setLoading(true);
-    setError(null);
-    try {
-      const profile = await analyzeApp(bundleId);
-
-      if (isAnalysisComplete(profile)) {
-        router.refresh();
-        return;
-      }
-
-      for (let i = 0; i < ANALYSIS_POLL_MAX_ATTEMPTS; i++) {
-        await waitForAnalysisPoll(ANALYSIS_POLL_INTERVAL_MS);
-        const latest = await getAppProfile(bundleId);
-        if (isAnalysisComplete(latest)) {
-          router.refresh();
-          return;
-        }
-        if (isAnalysisFailed(latest.analysisStatus)) {
-          setError("Analysis failed.");
-          return;
-        }
-      }
-      setError("Analysis is taking longer than expected. Please refresh.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Analysis failed.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="inline-flex flex-col items-center gap-2">
-      <Button onClick={handleAnalyze} disabled={loading} variant="outline">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Analyze now"}
-      </Button>
-      {error && (
-        <p className="text-xs text-red-500" role="alert">
-          {error}
-        </p>
       )}
     </div>
   );

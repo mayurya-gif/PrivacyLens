@@ -1,4 +1,5 @@
 import type {
+  AnalyzedAppsList,
   AppProfile,
   PeerComparison,
   PolicyChange,
@@ -72,6 +73,27 @@ export async function getAppProfile(bundleId: string): Promise<AppProfile> {
   return fetchJSON<AppProfile>(`/apps/${encodeURIComponent(bundleId)}`, {
     cache: "no-store",
   });
+}
+
+export async function listAnalyzedApps(
+  limit = 50,
+  offset = 0
+): Promise<AnalyzedAppsList> {
+  return fetchJSON<AnalyzedAppsList>(
+    `/apps?limit=${limit}&offset=${offset}`,
+    { cache: "no-store" }
+  );
+}
+
+export async function reanalyzeApp(bundleId: string, sync = false): Promise<AppProfile> {
+  const query = sync ? "?sync=true" : "";
+  return fetchJSON<AppProfile>(
+    `/apps/${encodeURIComponent(bundleId)}/reanalyze${query}`,
+    {
+      method: "POST",
+      cache: "no-store",
+    }
+  );
 }
 
 export async function analyzeApp(bundleId: string, sync = false): Promise<AppProfile> {

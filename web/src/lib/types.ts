@@ -112,6 +112,7 @@ export interface AppProfile {
   riskScore?: RiskScore;
   policySignals?: PolicySignals;
   sdkMatches: SdkMatch[];
+  analyticsSdks?: SdkMatch[];
   discrepancies: Discrepancy[];
   dataTypes: DataTypeItem[];
   scoreBreakdown?: ScoreBreakdown;
@@ -125,4 +126,21 @@ export interface SearchResult {
   developerName?: string;
   iconUrl?: string;
   category?: string;
+}
+
+export interface AnalyzedAppSummary {
+  bundleId: string;
+  appName: string;
+  developerName?: string;
+  iconUrl?: string;
+  category?: string;
+  lastAnalyzedAt?: string;
+  overallGrade?: string;
+  overallScore?: number;
+  analysisStatus: string;
+}
+
+export interface AnalyzedAppsList {
+  apps: AnalyzedAppSummary[];
+  total: number;
 }

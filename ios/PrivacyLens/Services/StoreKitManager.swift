@@ -8,6 +8,7 @@ final class StoreKitManager {
     static let shared = StoreKitManager()
 
     private(set) var isPremium = false
+    private(set) var isFamilyPlan = false
     private(set) var products: [Product] = []
     private(set) var purchaseError: String?
     var isLoading = false
@@ -26,7 +27,7 @@ final class StoreKitManager {
 
     func loadProducts() async {
         do {
-            products = try await Product.products(for: [FreemiumConfig.proProductId])
+            products = try await Product.products(for: Array(FreemiumConfig.proProductIds))
         } catch {
             purchaseError = "Could not load subscription options."
         }
@@ -36,18 +37,24 @@ final class StoreKitManager {
         #if DEBUG
         if debugPremiumEnabled {
             isPremium = true
+            isFamilyPlan = false
             return
         }
         #endif
 
         var hasEntitlement = false
+        var family = false
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
-            if transaction.productID == FreemiumConfig.proProductId {
+            if FreemiumConfig.proProductIds.contains(transaction.productID), !transaction.isUpgraded {
                 hasEntitlement = true
+                if transaction.productID == PrivacyLensProduct.familyID {
+                    family = true
+                }
             }
         }
         isPremium = hasEntitlement
+        isFamilyPlan = family
     }
 
     func purchasePro() async -> Bool {

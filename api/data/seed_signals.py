@@ -271,6 +271,43 @@ SIGNALS = [
         "score_penalty": 0.0,
         "arc": "collection",
     },
+    {
+        "signal_key": "coppa_risk",
+        "tier": "critical",
+        "title": "COPPA compliance risk",
+        "description": (
+            "App targets or is used by children under 13 and collects personal data "
+            "without verified parental consent — a potential violation of the Children's "
+            "Online Privacy Protection Act."
+        ),
+        "source": "policy_extraction",
+        "score_penalty": 20.0,
+        "arc": "sharing",
+    },
+    {
+        "signal_key": "age_gate_absent",
+        "tier": "high",
+        "title": "No age verification",
+        "description": (
+            "App collects personal data but has no age gate or parental consent "
+            "mechanism, meaning children can access it with no safeguards."
+        ),
+        "source": "policy_extraction",
+        "score_penalty": 10.0,
+        "arc": "consistency",
+    },
+    {
+        "signal_key": "third_party_ads_minors",
+        "tier": "critical",
+        "title": "Third-party ads shown to minors",
+        "description": (
+            "App shows behavioural advertising to users who may be under 13, "
+            "sharing their data with ad networks without parental consent."
+        ),
+        "source": "sdk_database",
+        "score_penalty": 20.0,
+        "arc": "sharing",
+    },
 ]
 
 

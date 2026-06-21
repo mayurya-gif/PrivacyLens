@@ -4,6 +4,9 @@ struct AppDetailView: View {
     let app: AppProfile
     @State private var viewModel: AppDetailViewModel
     @State private var activeInsight: KpiInsight?
+    @State private var store = StoreKitManager.shared
+    @State private var showPaywall = false
+    @State private var showRightsSheet = false
 
     init(app: AppProfile) {
         self.app = app
@@ -35,17 +38,49 @@ struct AppDetailView: View {
 
                 arcBreakdownSection
 
+                if viewModel.riskScore != nil {
+                    ScoreMethodologyView(
+                        score: viewModel.riskScore,
+                        scoreBreakdown: viewModel.scoreBreakdown
+                    )
+                }
+
                 if let group = viewModel.signalGroup, group.totalThreats > 0 || !group.info.isEmpty {
                     CardSection(title: "What we found") {
-                        SignalTierView(group: group)
+                        SignalTierView(group: group, isPremium: store.isPremium) {
+                            showPaywall = true
+                        }
                     }
                 }
 
-                if let peer = viewModel.peerComparison {
+                if store.isFamilyPlan {
+                    FamilySafetyView(signals: viewModel.familySignals)
+                }
+
+                if !viewModel.recommendations.isEmpty {
+                    RecommendationsView(
+                        recommendations: viewModel.recommendations,
+                        isPremium: store.isPremium,
+                        onUpgrade: { showPaywall = true }
+                    )
+                }
+
+                if store.isPremium, let peer = viewModel.peerComparison {
                     PeerComparisonView(peer: peer)
                 }
 
                 ChangeTimelineView(changes: viewModel.policyChanges)
+
+                CardSection(title: "Your legal rights") {
+                    Button {
+                        showRightsSheet = true
+                    } label: {
+                        Label("Create GDPR / CCPA request letter", systemImage: "doc.text.fill")
+                            .font(DS.bodyFont.weight(.medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(DS.cardPadding)
+                }
 
                 dataTypesSection
 
@@ -56,9 +91,36 @@ struct AppDetailView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(app.appName)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }
+        .toolbar {
+            if viewModel.riskScore != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task { await viewModel.reanalyze() }
+                    } label: {
+                        if viewModel.isReanalyzing {
+                            ProgressView()
+                        } else {
+                            Label("Re-analyze", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(viewModel.isReanalyzing)
+                }
+            }
+        }
+        .task {
+            await viewModel.load()
+            if store.isFamilyPlan {
+                await viewModel.loadFamilySignals()
+            }
+        }
         .sheet(item: $activeInsight) { insight in
             KpiInsightSheet(insight: insight)
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(reason: "Upgrade to PrivacyLens Pro for full signal breakdown, recommendations, and peer comparison.")
+        }
+        .sheet(isPresented: $showRightsSheet) {
+            AppRightsRequestSheet(bundleId: app.bundleId)
         }
     }
 
@@ -68,6 +130,7 @@ struct AppDetailView: View {
             score: score,
             policySignals: viewModel.policySignals,
             sdkMatches: viewModel.sdkMatches,
+            analyticsSdks: viewModel.analyticsSdks,
             discrepancies: viewModel.discrepancies,
             dataTypes: viewModel.dataTypes,
             scoreBreakdown: viewModel.scoreBreakdown
@@ -304,6 +367,33 @@ struct KpiInsightSheet: View {
                         }
                         .padding(DS.cardPadding)
                         .background(Color(.tertiarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+                    }
+
+                    if let sdkList = insight.informationalSdkList, !sdkList.items.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(sdkList.title.uppercased())
+                                .font(DS.captionFont)
+                                .foregroundStyle(.secondary)
+                            ForEach(sdkList.items, id: \.self) { item in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Circle()
+                                        .fill(Color(hex: "#34C759"))
+                                        .frame(width: 6, height: 6)
+                                        .padding(.top, 6)
+                                    Text(item)
+                                        .font(DS.bodyFont)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            if let footnote = sdkList.footnote {
+                                Text(footnote)
+                                    .font(DS.captionFont)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .padding(DS.cardPadding)
+                        .background(Color(hex: "#34C759").opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
                     }
 

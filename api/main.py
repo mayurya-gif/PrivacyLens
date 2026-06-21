@@ -16,9 +16,9 @@ from api.errors import (
     unhandled_error_handler,
 )
 from api.health import get_health_status
-from api.jobs.refresh import nightly_refresh
+from api.jobs.refresh import nightly_refresh, refresh_breach_monitoring, send_weekly_digests
 from api.middleware.rate_limit import register_rate_limiting
-from api.routers import apps, devices, scores, search, trackers
+from api.routers import apps, breaches, devices, health_score, rights, scores, search, trackers
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -62,6 +62,8 @@ async def lifespan(app: FastAPI):
         )
 
     scheduler.add_job(nightly_refresh, "cron", hour=3, minute=0, id="nightly_refresh")
+    scheduler.add_job(refresh_breach_monitoring, "cron", hour=4, minute=30, id="breach_refresh")
+    scheduler.add_job(send_weekly_digests, "cron", day_of_week="mon", hour=8, id="weekly_digest")
     scheduler.start()
     logger.info("PrivacyLens API started (%s)", settings.environment)
     yield
@@ -92,6 +94,9 @@ app.add_exception_handler(Exception, unhandled_error_handler)
 
 app.include_router(search.router)
 app.include_router(apps.router)
+app.include_router(breaches.router)
+app.include_router(health_score.router)
+app.include_router(rights.router)
 app.include_router(devices.router)
 app.include_router(scores.router)
 app.include_router(trackers.router)
