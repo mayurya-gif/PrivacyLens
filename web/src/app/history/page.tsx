@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function HistoryPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
+    <main className="mx-auto max-w-2xl flex-1 px-4 py-6 pb-24">
       <h1 className="text-3xl font-bold tracking-tight">Analysis history</h1>
       <p className="mt-2 text-zinc-600 dark:text-zinc-400">
         Every app PrivacyLens has analyzed, with the latest grade and option to

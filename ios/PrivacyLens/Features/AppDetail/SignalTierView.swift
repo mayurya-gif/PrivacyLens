@@ -69,7 +69,7 @@ struct TierSection: View {
     let accentColor: Color
     let icon: String
 
-    @State private var isExpanded = true
+    @State private var isExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -226,17 +226,15 @@ struct CriticalAlertStrip: View {
                 .foregroundStyle(Color(hex: "#FF3B30"))
                 .font(.system(size: 16))
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(signals) { signal in
-                        Text(signal.title)
-                            .font(DS.captionFont.weight(.semibold))
-                            .foregroundStyle(Color(hex: "#FF3B30"))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color(hex: "#FF3B30").opacity(0.12))
-                            .clipShape(Capsule())
-                    }
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(signals) { signal in
+                    Text(signal.title)
+                        .font(DS.captionFont.weight(.semibold))
+                        .foregroundStyle(Color(hex: "#FF3B30"))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color(hex: "#FF3B30").opacity(0.12))
+                        .clipShape(Capsule())
                 }
             }
         }

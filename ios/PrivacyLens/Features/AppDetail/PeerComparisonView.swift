@@ -12,18 +12,16 @@ struct PeerComparisonView: View {
                         .foregroundStyle(.primary)
                         .lineSpacing(3)
 
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color(.tertiarySystemFill))
-                                .frame(height: 8)
-                            Capsule()
-                                .fill(percentileColor)
-                                .frame(width: geo.size.width * peer.percentile, height: 8)
-                                .animation(.spring(duration: 0.8), value: peer.percentile)
-                        }
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color(.tertiarySystemFill))
+                        Capsule()
+                            .fill(percentileColor)
+                            .scaleEffect(x: max(peer.percentile, 0.02), anchor: .leading)
                     }
                     .frame(height: 8)
+                    .frame(maxWidth: .infinity)
+                    .animation(.spring(duration: 0.8), value: peer.percentile)
 
                     HStack {
                         Text("Worst")

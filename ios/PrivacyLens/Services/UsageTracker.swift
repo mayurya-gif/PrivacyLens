@@ -8,7 +8,7 @@ enum FreemiumConfig {
     static let proProductIds = PrivacyLensProduct.allIDs
 }
 
-final class UsageTracker {
+final class UsageTracker: @unchecked Sendable {
     static let shared = UsageTracker()
 
     private let countKey = "dailyAnalysisCount"

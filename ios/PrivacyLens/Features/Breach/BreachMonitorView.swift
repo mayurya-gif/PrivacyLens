@@ -18,6 +18,9 @@ struct BreachMonitorView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: DS.sectionSpacing) {
+                    if let error = errorMessage {
+                        apiErrorBanner(error)
+                    }
                     if results.isEmpty && !isLoading {
                         emptyState
                     } else {
@@ -75,6 +78,20 @@ struct BreachMonitorView: View {
             .buttonStyle(.borderedProminent)
             .tint(Color(hex: "#007AFF"))
         }
+    }
+
+    private func apiErrorBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "wifi.exclamationmark")
+            Text(message)
+                .font(DS.captionFont)
+        }
+        .foregroundStyle(.primary)
+        .padding(DS.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+        .padding(.horizontal, DS.pagePadding)
     }
 
     private var breachList: some View {
@@ -148,10 +165,20 @@ struct BreachMonitorView: View {
 
     private func loadResults() async {
         isLoading = true
+        defer { isLoading = false }
         let token = DeviceTokenStore.shared.token
-        results = (try? await APIClient.shared.getBreachResults(deviceToken: token)) ?? []
-        registeredEmailCount = Set(results.map(\.emailMasked)).count
-        isLoading = false
+        do {
+            results = try await APIClient.shared.getBreachResults(deviceToken: token)
+            registeredEmailCount = Set(results.map(\.emailMasked)).count
+            errorMessage = nil
+        } catch let error as APIError {
+            results = []
+            if case .serverUnavailable = error {
+                errorMessage = error.errorDescription
+            }
+        } catch {
+            results = []
+        }
     }
 
     private func registerEmail() async {
@@ -228,7 +255,7 @@ enum DeviceTokenStore {
     static let shared = DeviceTokenStoreImpl()
 }
 
-final class DeviceTokenStoreImpl {
+final class DeviceTokenStoreImpl: @unchecked Sendable {
     private let key = "privacylens.deviceToken"
 
     var token: String {

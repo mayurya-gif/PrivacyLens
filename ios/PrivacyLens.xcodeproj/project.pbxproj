@@ -1,0 +1,667 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0154CABA38771A81457C7E97 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4124E62DDD3C72002D50DB44 /* HistoryView.swift */; };
+		07D8504EE37D33ABEC0B52CB /* VaguenessScoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38EE5521CFF21D2089ACD689 /* VaguenessScoreView.swift */; };
+		115A5E605FADD0B362645393 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D766BCCE0DED1B866FFFE6 /* SearchViewModel.swift */; };
+		18F9DD2F93DD083ABB052540 /* AlertsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9B502E39415A09D705DD03F /* AlertsView.swift */; };
+		199F2B98602D5647D402E447 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793BCD37D5723DE8DB85E29C /* DesignSystem.swift */; };
+		1B7EE2896DACFE688A933C54 /* DataRemovalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6D5737218F031F7B3009AA /* DataRemovalView.swift */; };
+		2073A4E67EBBC1E70E07C453 /* PeerComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89DEED5C772F4D52E9C3FF43 /* PeerComparisonView.swift */; };
+		237953CDB64691B277411D26 /* ChangeTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55BB8DAEE13B767A9D62FAE5 /* ChangeTimelineView.swift */; };
+		322AC2FBB335A999E01F7310 /* VerdictBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D032EDFC451DEFB72DF9C162 /* VerdictBanner.swift */; };
+		339D7C8D51B5E94428C1C89F /* ThreatSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59FC788CA5BDE0F0AFEC61C5 /* ThreatSignal.swift */; };
+		5BC63BC3B178C5DD420345F3 /* AnalyzedAppSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61BF64737949A9DE78A1F8F7 /* AnalyzedAppSummary.swift */; };
+		5BF8F9CDFAC41E07A9552BBB /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1B426411A5844FCF8A5A2E /* APIClient.swift */; };
+		62693A30906EE50A1E17F94E /* KpiInsight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CDE496C3D1BD4F69408DFB /* KpiInsight.swift */; };
+		62FBA2A3E7266682DC364238 /* VerticalScrollContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C434CA2FCD19D78E0F3D99 /* VerticalScrollContainer.swift */; };
+		6977FCBC33AFC2D5B58AF88F /* APIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A41EB99A7A8C2296898A5D6E /* APIConfig.swift */; };
+		6A5564BC84E63A1A16E6DD21 /* StoreKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446597AD813CC7D5D9D3322B /* StoreKitManager.swift */; };
+		6A68093657A41FA75CDF7CCE /* VaguenessScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2296EFE7D246B5098379C75 /* VaguenessScore.swift */; };
+		758C9D3A18E2868A91F848BB /* PermissionDeepLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67AAE12F196C33A525CE607B /* PermissionDeepLinks.swift */; };
+		7AA444F27163C54200BABE8C /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3449602BD896F2BBD5624C9 /* SearchView.swift */; };
+		7BE461E00520F15C29C5FF89 /* PolicyChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1FA3171380CA345F74BA57 /* PolicyChange.swift */; };
+		7C3348EA04D2B9FF8402448D /* SignalTierView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76EFD8DC741BF36190ACA238 /* SignalTierView.swift */; };
+		7D0E3F7468136FEF94BA3C8F /* BreachResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129612C8BD0240AAC840CBCD /* BreachResult.swift */; };
+		8E4D2B13956D3035F6B17FE3 /* UsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26E09D8A1B124E61102DEBD /* UsageTracker.swift */; };
+		936165AD8229EFA96C639403 /* AppDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DBE517189BC41B497387B7 /* AppDetailViewModel.swift */; };
+		9912480A0EE799311D6FCAEF /* AppListViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49CAB626FE738F7FFE0D7419 /* AppListViewModel.swift */; };
+		9949E9CB26ADA3E653B94675 /* DeveloperAPISettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD7B10A3AEE6413B6F596A5 /* DeveloperAPISettingsView.swift */; };
+		9E0C0ED8AA903FFA7C3ADBC2 /* WatchedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77554DB6CC601F510609427A /* WatchedApp.swift */; };
+		9E2B24DF141CFDD9F92274A5 /* PeerComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7B2BE64815F55EE827AD349 /* PeerComparison.swift */; };
+		9F890EF4FFE4A7F57282CE98 /* Endpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1A29EE396F2FF91B6E66C3 /* Endpoints.swift */; };
+		A8352BB41A35D5490E120E97 /* AppModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32B8690EC264C4B7BC27E8A /* AppModelContainer.swift */; };
+		A8493FE723D2FEA496E9BEE9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 63BA8B571EB7DF39ECE1B777 /* Assets.xcassets */; };
+		ABFE82188BD297F4314EABDE /* AppProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD47C6B972C35F486F1413A /* AppProfile.swift */; };
+		AE2C27BD26442BA876F77A93 /* AppDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7812C92C3F7EC72DC96DE5FB /* AppDetailView.swift */; };
+		B13C68D586344972E44BCB6E /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEDA81A37D9C65B3877FB96B /* HistoryViewModel.swift */; };
+		B2E9EA7214BB7E5A8BE47266 /* PrivacyLensProducts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA1F69289F4C5D6F665E196 /* PrivacyLensProducts.swift */; };
+		B3E9B56A36EF4052DEB70413 /* FamilySafetyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E0EA20C4C7A1D01A9D99CB /* FamilySafetyView.swift */; };
+		B657C9DE9FD045F41ADAA9C2 /* RightsRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8261268FA3D922C9BA25C12C /* RightsRequest.swift */; };
+		B67FD7B5F99F9E1080695C94 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 763205D994D9BD5F6C8686F5 /* AppEnvironment.swift */; };
+		B9CC80AB01344BDBA6997B45 /* AppListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E886F1C24BB9D39821D3BCBA /* AppListView.swift */; };
+		C4D5546887E5034CBFA327E5 /* GradeAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5695EA0944AAA60597932767 /* GradeAlert.swift */; };
+		CA393C1358049A058BD92259 /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E20941EF8D203868AFD9BA /* Recommendation.swift */; };
+		CA8439AA24E7A35857B4A50E /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77F50A08EDEBBA9616291568 /* PaywallView.swift */; };
+		CED95C0B113DB78B6BB6CD1C /* PrivacyLensApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDED4F12250C4F4399242EB /* PrivacyLensApp.swift */; };
+		DB1B804C73179B1E05F56728 /* RecommendationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA502684E08AD57CF5E36405 /* RecommendationsView.swift */; };
+		DFA55627ECC441A95DC551B2 /* ScoreHistoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9AA662646E2823A035DC60 /* ScoreHistoryChartView.swift */; };
+		E5F0D70E199847033BFCDE48 /* KpiMethodology.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036D7E2862728A8F33D33ED9 /* KpiMethodology.swift */; };
+		F24D3170A713FAE5BAD792D5 /* ScoreMethodologyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5A2F9487DC2C48ED0535821 /* ScoreMethodologyView.swift */; };
+		F2D339870C2D22E8B02A6165 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ACA5B042D01F6B47780775 /* MainTabView.swift */; };
+		F5477D5D5A593501D61C5FE1 /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE4F50D881FBF9CE682A601 /* ToolsView.swift */; };
+		F977D987A8F939D738235B63 /* BreachMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9565BD9242BDE418E57E97C6 /* BreachMonitorView.swift */; };
+		FE170CF8BD2BCCF045565493 /* HealthScoreCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6B8FECD91AB1E8190D232B /* HealthScoreCard.swift */; };
+		FF123C4E6E5A1ACDBAEB3B00 /* GradeRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE3B327F930D0329449D4B7 /* GradeRingView.swift */; };
+		FF882E1BB0DC19CC477FFD51 /* HealthScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC589C4D2CF997678AE9F8C9 /* HealthScore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		036D7E2862728A8F33D33ED9 /* KpiMethodology.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KpiMethodology.swift; sourceTree = "<group>"; };
+		0AE3B327F930D0329449D4B7 /* GradeRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradeRingView.swift; sourceTree = "<group>"; };
+		129612C8BD0240AAC840CBCD /* BreachResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachResult.swift; sourceTree = "<group>"; };
+		15D766BCCE0DED1B866FFFE6 /* SearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewModel.swift; sourceTree = "<group>"; };
+		1C6B8FECD91AB1E8190D232B /* HealthScoreCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScoreCard.swift; sourceTree = "<group>"; };
+		25363E854AB52A205D1689BE /* PrivacyLens.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PrivacyLens.entitlements; sourceTree = "<group>"; };
+		2D1FA3171380CA345F74BA57 /* PolicyChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyChange.swift; sourceTree = "<group>"; };
+		34E0EA20C4C7A1D01A9D99CB /* FamilySafetyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilySafetyView.swift; sourceTree = "<group>"; };
+		38EE5521CFF21D2089ACD689 /* VaguenessScoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaguenessScoreView.swift; sourceTree = "<group>"; };
+		4124E62DDD3C72002D50DB44 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		446597AD813CC7D5D9D3322B /* StoreKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitManager.swift; sourceTree = "<group>"; };
+		49CAB626FE738F7FFE0D7419 /* AppListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppListViewModel.swift; sourceTree = "<group>"; };
+		4BD47C6B972C35F486F1413A /* AppProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppProfile.swift; sourceTree = "<group>"; };
+		50ACA5B042D01F6B47780775 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		55BB8DAEE13B767A9D62FAE5 /* ChangeTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeTimelineView.swift; sourceTree = "<group>"; };
+		5695EA0944AAA60597932767 /* GradeAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradeAlert.swift; sourceTree = "<group>"; };
+		59FC788CA5BDE0F0AFEC61C5 /* ThreatSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatSignal.swift; sourceTree = "<group>"; };
+		61BF64737949A9DE78A1F8F7 /* AnalyzedAppSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzedAppSummary.swift; sourceTree = "<group>"; };
+		61CDE496C3D1BD4F69408DFB /* KpiInsight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KpiInsight.swift; sourceTree = "<group>"; };
+		63BA8B571EB7DF39ECE1B777 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		67AAE12F196C33A525CE607B /* PermissionDeepLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionDeepLinks.swift; sourceTree = "<group>"; };
+		6C6D71866CC00C223D670AFC /* PrivacyLens.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PrivacyLens.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		763205D994D9BD5F6C8686F5 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		76EFD8DC741BF36190ACA238 /* SignalTierView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalTierView.swift; sourceTree = "<group>"; };
+		77554DB6CC601F510609427A /* WatchedApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchedApp.swift; sourceTree = "<group>"; };
+		77F50A08EDEBBA9616291568 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		7812C92C3F7EC72DC96DE5FB /* AppDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDetailView.swift; sourceTree = "<group>"; };
+		793BCD37D5723DE8DB85E29C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		7B9AA662646E2823A035DC60 /* ScoreHistoryChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreHistoryChartView.swift; sourceTree = "<group>"; };
+		7D1B426411A5844FCF8A5A2E /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		8261268FA3D922C9BA25C12C /* RightsRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightsRequest.swift; sourceTree = "<group>"; };
+		84E20941EF8D203868AFD9BA /* Recommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommendation.swift; sourceTree = "<group>"; };
+		86C434CA2FCD19D78E0F3D99 /* VerticalScrollContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerticalScrollContainer.swift; sourceTree = "<group>"; };
+		89DEED5C772F4D52E9C3FF43 /* PeerComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerComparisonView.swift; sourceTree = "<group>"; };
+		8BD7B10A3AEE6413B6F596A5 /* DeveloperAPISettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperAPISettingsView.swift; sourceTree = "<group>"; };
+		9565BD9242BDE418E57E97C6 /* BreachMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachMonitorView.swift; sourceTree = "<group>"; };
+		A26E09D8A1B124E61102DEBD /* UsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageTracker.swift; sourceTree = "<group>"; };
+		A41EB99A7A8C2296898A5D6E /* APIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIConfig.swift; sourceTree = "<group>"; };
+		AA6D5737218F031F7B3009AA /* DataRemovalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataRemovalView.swift; sourceTree = "<group>"; };
+		ABDED4F12250C4F4399242EB /* PrivacyLensApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyLensApp.swift; sourceTree = "<group>"; };
+		AC589C4D2CF997678AE9F8C9 /* HealthScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScore.swift; sourceTree = "<group>"; };
+		BA502684E08AD57CF5E36405 /* RecommendationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecommendationsView.swift; sourceTree = "<group>"; };
+		BEE4F50D881FBF9CE682A601 /* ToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolsView.swift; sourceTree = "<group>"; };
+		BFA1F69289F4C5D6F665E196 /* PrivacyLensProducts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyLensProducts.swift; sourceTree = "<group>"; };
+		C0DBE517189BC41B497387B7 /* AppDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDetailViewModel.swift; sourceTree = "<group>"; };
+		C3449602BD896F2BBD5624C9 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		CE1A29EE396F2FF91B6E66C3 /* Endpoints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Endpoints.swift; sourceTree = "<group>"; };
+		D032EDFC451DEFB72DF9C162 /* VerdictBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerdictBanner.swift; sourceTree = "<group>"; };
+		D2296EFE7D246B5098379C75 /* VaguenessScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaguenessScore.swift; sourceTree = "<group>"; };
+		D32B8690EC264C4B7BC27E8A /* AppModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelContainer.swift; sourceTree = "<group>"; };
+		D7B2BE64815F55EE827AD349 /* PeerComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerComparison.swift; sourceTree = "<group>"; };
+		E886F1C24BB9D39821D3BCBA /* AppListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppListView.swift; sourceTree = "<group>"; };
+		EEDA81A37D9C65B3877FB96B /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
+		F5A2F9487DC2C48ED0535821 /* ScoreMethodologyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreMethodologyView.swift; sourceTree = "<group>"; };
+		F9B502E39415A09D705DD03F /* AlertsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0C019293E5F3C58A61798D58 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				9A819FB03C51C4E58EF54CF2 /* Alerts */,
+				8B5F802258EDFE1D9996CB84 /* AppDetail */,
+				DF0F71BE4CE177192EB476AD /* AppList */,
+				BE40C5310D09073D015E74EE /* Breach */,
+				3CAFB439B799BFE8989D03A3 /* History */,
+				3544851A9CD06B7B562BB326 /* Home */,
+				FD4E31865D9A4AB5DE70B02B /* Premium */,
+				8371FB984F04B56417464022 /* Search */,
+				75896D76FABB7DAFBD079E9B /* Tools */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		0CEC693448BDAD7FE81218CD /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				7D1B426411A5844FCF8A5A2E /* APIClient.swift */,
+				A41EB99A7A8C2296898A5D6E /* APIConfig.swift */,
+				CE1A29EE396F2FF91B6E66C3 /* Endpoints.swift */,
+			);
+			path = Network;
+			sourceTree = "<group>";
+		};
+		0F056616ECA309E874C633F4 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				446597AD813CC7D5D9D3322B /* StoreKitManager.swift */,
+				A26E09D8A1B124E61102DEBD /* UsageTracker.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		2B6E5BA02BF76B341DBC7B87 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				763205D994D9BD5F6C8686F5 /* AppEnvironment.swift */,
+				50ACA5B042D01F6B47780775 /* MainTabView.swift */,
+				ABDED4F12250C4F4399242EB /* PrivacyLensApp.swift */,
+				BFA1F69289F4C5D6F665E196 /* PrivacyLensProducts.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		2BC5BC36ACA7F9D0CF5F1037 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				793BCD37D5723DE8DB85E29C /* DesignSystem.swift */,
+				86C434CA2FCD19D78E0F3D99 /* VerticalScrollContainer.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		31F035596A21B31AFD35F814 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				D32B8690EC264C4B7BC27E8A /* AppModelContainer.swift */,
+				5695EA0944AAA60597932767 /* GradeAlert.swift */,
+				77554DB6CC601F510609427A /* WatchedApp.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
+		3544851A9CD06B7B562BB326 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				1C6B8FECD91AB1E8190D232B /* HealthScoreCard.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		3CAFB439B799BFE8989D03A3 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				4124E62DDD3C72002D50DB44 /* HistoryView.swift */,
+				EEDA81A37D9C65B3877FB96B /* HistoryViewModel.swift */,
+			);
+			path = History;
+			sourceTree = "<group>";
+		};
+		5C2264BD9155FACECF2D809A /* PrivacyLens */ = {
+			isa = PBXGroup;
+			children = (
+				2B6E5BA02BF76B341DBC7B87 /* App */,
+				6825CEA7F130E7A1B44CFF25 /* Data */,
+				2BC5BC36ACA7F9D0CF5F1037 /* Design */,
+				0C019293E5F3C58A61798D58 /* Features */,
+				6180C275215E90A02BD33344 /* Models */,
+				0CEC693448BDAD7FE81218CD /* Network */,
+				31F035596A21B31AFD35F814 /* Persistence */,
+				0F056616ECA309E874C633F4 /* Services */,
+				63BA8B571EB7DF39ECE1B777 /* Assets.xcassets */,
+				25363E854AB52A205D1689BE /* PrivacyLens.entitlements */,
+			);
+			path = PrivacyLens;
+			sourceTree = "<group>";
+		};
+		6180C275215E90A02BD33344 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				61BF64737949A9DE78A1F8F7 /* AnalyzedAppSummary.swift */,
+				4BD47C6B972C35F486F1413A /* AppProfile.swift */,
+				129612C8BD0240AAC840CBCD /* BreachResult.swift */,
+				AC589C4D2CF997678AE9F8C9 /* HealthScore.swift */,
+				D7B2BE64815F55EE827AD349 /* PeerComparison.swift */,
+				2D1FA3171380CA345F74BA57 /* PolicyChange.swift */,
+				84E20941EF8D203868AFD9BA /* Recommendation.swift */,
+				8261268FA3D922C9BA25C12C /* RightsRequest.swift */,
+				59FC788CA5BDE0F0AFEC61C5 /* ThreatSignal.swift */,
+				D2296EFE7D246B5098379C75 /* VaguenessScore.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		6825CEA7F130E7A1B44CFF25 /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				67AAE12F196C33A525CE607B /* PermissionDeepLinks.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		75896D76FABB7DAFBD079E9B /* Tools */ = {
+			isa = PBXGroup;
+			children = (
+				AA6D5737218F031F7B3009AA /* DataRemovalView.swift */,
+				8BD7B10A3AEE6413B6F596A5 /* DeveloperAPISettingsView.swift */,
+				BEE4F50D881FBF9CE682A601 /* ToolsView.swift */,
+			);
+			path = Tools;
+			sourceTree = "<group>";
+		};
+		8371FB984F04B56417464022 /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				C3449602BD896F2BBD5624C9 /* SearchView.swift */,
+				15D766BCCE0DED1B866FFFE6 /* SearchViewModel.swift */,
+			);
+			path = Search;
+			sourceTree = "<group>";
+		};
+		8B5F802258EDFE1D9996CB84 /* AppDetail */ = {
+			isa = PBXGroup;
+			children = (
+				7812C92C3F7EC72DC96DE5FB /* AppDetailView.swift */,
+				C0DBE517189BC41B497387B7 /* AppDetailViewModel.swift */,
+				55BB8DAEE13B767A9D62FAE5 /* ChangeTimelineView.swift */,
+				34E0EA20C4C7A1D01A9D99CB /* FamilySafetyView.swift */,
+				0AE3B327F930D0329449D4B7 /* GradeRingView.swift */,
+				61CDE496C3D1BD4F69408DFB /* KpiInsight.swift */,
+				036D7E2862728A8F33D33ED9 /* KpiMethodology.swift */,
+				89DEED5C772F4D52E9C3FF43 /* PeerComparisonView.swift */,
+				BA502684E08AD57CF5E36405 /* RecommendationsView.swift */,
+				7B9AA662646E2823A035DC60 /* ScoreHistoryChartView.swift */,
+				F5A2F9487DC2C48ED0535821 /* ScoreMethodologyView.swift */,
+				76EFD8DC741BF36190ACA238 /* SignalTierView.swift */,
+				38EE5521CFF21D2089ACD689 /* VaguenessScoreView.swift */,
+				D032EDFC451DEFB72DF9C162 /* VerdictBanner.swift */,
+			);
+			path = AppDetail;
+			sourceTree = "<group>";
+		};
+		909EF7D4D21F74C98AFC581D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6C6D71866CC00C223D670AFC /* PrivacyLens.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9A819FB03C51C4E58EF54CF2 /* Alerts */ = {
+			isa = PBXGroup;
+			children = (
+				F9B502E39415A09D705DD03F /* AlertsView.swift */,
+			);
+			path = Alerts;
+			sourceTree = "<group>";
+		};
+		BE40C5310D09073D015E74EE /* Breach */ = {
+			isa = PBXGroup;
+			children = (
+				9565BD9242BDE418E57E97C6 /* BreachMonitorView.swift */,
+			);
+			path = Breach;
+			sourceTree = "<group>";
+		};
+		D5B8AA77060DD658A373A465 = {
+			isa = PBXGroup;
+			children = (
+				5C2264BD9155FACECF2D809A /* PrivacyLens */,
+				909EF7D4D21F74C98AFC581D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DF0F71BE4CE177192EB476AD /* AppList */ = {
+			isa = PBXGroup;
+			children = (
+				E886F1C24BB9D39821D3BCBA /* AppListView.swift */,
+				49CAB626FE738F7FFE0D7419 /* AppListViewModel.swift */,
+			);
+			path = AppList;
+			sourceTree = "<group>";
+		};
+		FD4E31865D9A4AB5DE70B02B /* Premium */ = {
+			isa = PBXGroup;
+			children = (
+				77F50A08EDEBBA9616291568 /* PaywallView.swift */,
+			);
+			path = Premium;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F570214F0144E9BD69C0C762 /* PrivacyLens */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C299DDD977AB422E3C693665 /* Build configuration list for PBXNativeTarget "PrivacyLens" */;
+			buildPhases = (
+				2FA4452FD5E057D5A1C6E687 /* Sources */,
+				33F48BC6CBA569784CAB2E3B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PrivacyLens;
+			packageProductDependencies = (
+			);
+			productName = PrivacyLens;
+			productReference = 6C6D71866CC00C223D670AFC /* PrivacyLens.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FBB5BB4237FE2DA7BEA94371 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					F570214F0144E9BD69C0C762 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 3D419CDAE358E7F7CF0C5655 /* Build configuration list for PBXProject "PrivacyLens" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D5B8AA77060DD658A373A465;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 909EF7D4D21F74C98AFC581D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F570214F0144E9BD69C0C762 /* PrivacyLens */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		33F48BC6CBA569784CAB2E3B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A8493FE723D2FEA496E9BEE9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2FA4452FD5E057D5A1C6E687 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5BF8F9CDFAC41E07A9552BBB /* APIClient.swift in Sources */,
+				6977FCBC33AFC2D5B58AF88F /* APIConfig.swift in Sources */,
+				18F9DD2F93DD083ABB052540 /* AlertsView.swift in Sources */,
+				5BC63BC3B178C5DD420345F3 /* AnalyzedAppSummary.swift in Sources */,
+				AE2C27BD26442BA876F77A93 /* AppDetailView.swift in Sources */,
+				936165AD8229EFA96C639403 /* AppDetailViewModel.swift in Sources */,
+				B67FD7B5F99F9E1080695C94 /* AppEnvironment.swift in Sources */,
+				B9CC80AB01344BDBA6997B45 /* AppListView.swift in Sources */,
+				9912480A0EE799311D6FCAEF /* AppListViewModel.swift in Sources */,
+				A8352BB41A35D5490E120E97 /* AppModelContainer.swift in Sources */,
+				ABFE82188BD297F4314EABDE /* AppProfile.swift in Sources */,
+				F977D987A8F939D738235B63 /* BreachMonitorView.swift in Sources */,
+				7D0E3F7468136FEF94BA3C8F /* BreachResult.swift in Sources */,
+				237953CDB64691B277411D26 /* ChangeTimelineView.swift in Sources */,
+				1B7EE2896DACFE688A933C54 /* DataRemovalView.swift in Sources */,
+				199F2B98602D5647D402E447 /* DesignSystem.swift in Sources */,
+				9949E9CB26ADA3E653B94675 /* DeveloperAPISettingsView.swift in Sources */,
+				9F890EF4FFE4A7F57282CE98 /* Endpoints.swift in Sources */,
+				B3E9B56A36EF4052DEB70413 /* FamilySafetyView.swift in Sources */,
+				C4D5546887E5034CBFA327E5 /* GradeAlert.swift in Sources */,
+				FF123C4E6E5A1ACDBAEB3B00 /* GradeRingView.swift in Sources */,
+				FF882E1BB0DC19CC477FFD51 /* HealthScore.swift in Sources */,
+				FE170CF8BD2BCCF045565493 /* HealthScoreCard.swift in Sources */,
+				0154CABA38771A81457C7E97 /* HistoryView.swift in Sources */,
+				B13C68D586344972E44BCB6E /* HistoryViewModel.swift in Sources */,
+				62693A30906EE50A1E17F94E /* KpiInsight.swift in Sources */,
+				E5F0D70E199847033BFCDE48 /* KpiMethodology.swift in Sources */,
+				F2D339870C2D22E8B02A6165 /* MainTabView.swift in Sources */,
+				CA8439AA24E7A35857B4A50E /* PaywallView.swift in Sources */,
+				9E2B24DF141CFDD9F92274A5 /* PeerComparison.swift in Sources */,
+				2073A4E67EBBC1E70E07C453 /* PeerComparisonView.swift in Sources */,
+				758C9D3A18E2868A91F848BB /* PermissionDeepLinks.swift in Sources */,
+				7BE461E00520F15C29C5FF89 /* PolicyChange.swift in Sources */,
+				CED95C0B113DB78B6BB6CD1C /* PrivacyLensApp.swift in Sources */,
+				B2E9EA7214BB7E5A8BE47266 /* PrivacyLensProducts.swift in Sources */,
+				CA393C1358049A058BD92259 /* Recommendation.swift in Sources */,
+				DB1B804C73179B1E05F56728 /* RecommendationsView.swift in Sources */,
+				B657C9DE9FD045F41ADAA9C2 /* RightsRequest.swift in Sources */,
+				DFA55627ECC441A95DC551B2 /* ScoreHistoryChartView.swift in Sources */,
+				F24D3170A713FAE5BAD792D5 /* ScoreMethodologyView.swift in Sources */,
+				7AA444F27163C54200BABE8C /* SearchView.swift in Sources */,
+				115A5E605FADD0B362645393 /* SearchViewModel.swift in Sources */,
+				7C3348EA04D2B9FF8402448D /* SignalTierView.swift in Sources */,
+				6A5564BC84E63A1A16E6DD21 /* StoreKitManager.swift in Sources */,
+				339D7C8D51B5E94428C1C89F /* ThreatSignal.swift in Sources */,
+				F5477D5D5A593501D61C5FE1 /* ToolsView.swift in Sources */,
+				8E4D2B13956D3035F6B17FE3 /* UsageTracker.swift in Sources */,
+				6A68093657A41FA75CDF7CCE /* VaguenessScore.swift in Sources */,
+				07D8504EE37D33ABEC0B52CB /* VaguenessScoreView.swift in Sources */,
+				322AC2FBB335A999E01F7310 /* VerdictBanner.swift in Sources */,
+				62FBA2A3E7266682DC364238 /* VerticalScrollContainer.swift in Sources */,
+				9E0C0ED8AA903FFA7C3ADBC2 /* WatchedApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		201A9BDDEB88BE0FDE352F97 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PrivacyLens/PrivacyLens.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_DEBUG_DYLIB = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		22409C3FEFE4A17CC3D72C74 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		594B24AD56452A2FF349A2CB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5C41DAA74D931C24BA0AB4DF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PrivacyLens/PrivacyLens.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_DEBUG_DYLIB = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D419CDAE358E7F7CF0C5655 /* Build configuration list for PBXProject "PrivacyLens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				594B24AD56452A2FF349A2CB /* Debug */,
+				22409C3FEFE4A17CC3D72C74 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C299DDD977AB422E3C693665 /* Build configuration list for PBXNativeTarget "PrivacyLens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C41DAA74D931C24BA0AB4DF /* Debug */,
+				201A9BDDEB88BE0FDE352F97 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FBB5BB4237FE2DA7BEA94371 /* Project object */;
+}

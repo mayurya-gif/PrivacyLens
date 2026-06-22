@@ -15,9 +15,17 @@ final class AppListViewModel {
         isPremium: Bool
     ) async {
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
 
+        guard !watched.isEmpty else {
+            apps = []
+            healthScore = nil
+            return
+        }
+
         var loaded: [AppProfile] = []
+        var sawConnectionError = false
         for item in watched {
             do {
                 let profile = try await APIClient.shared.getAppProfile(bundleId: item.bundleId)
@@ -28,28 +36,40 @@ final class AppListViewModel {
                     modelContext: modelContext,
                     isPremium: isPremium
                 )
+            } catch APIError.serverUnavailable {
+                sawConnectionError = true
+                loaded.append(stubProfile(for: item))
             } catch {
-                loaded.append(AppProfile(
-                    bundleId: item.bundleId,
-                    appName: item.appName,
-                    developerName: item.developerName,
-                    appStoreUrl: nil,
-                    iconUrl: item.iconUrl,
-                    category: nil,
-                    privacyPolicyUrl: nil,
-                    lastAnalyzedAt: nil,
-                    riskScore: nil,
-                    policySignals: nil,
-                    sdkMatches: nil,
-                    discrepancies: nil,
-                    dataTypes: nil,
-                    analysisStatus: nil,
-                    jobId: nil
-                ))
+                loaded.append(stubProfile(for: item))
             }
         }
         apps = loaded
+        if sawConnectionError {
+            errorMessage = APIError.serverUnavailable.errorDescription
+        }
         await loadHealthScore()
+    }
+
+    private func stubProfile(for item: WatchedApp) -> AppProfile {
+        AppProfile(
+            bundleId: item.bundleId,
+            appName: item.appName,
+            developerName: item.developerName,
+            appStoreUrl: nil,
+            iconUrl: item.iconUrl,
+            category: nil,
+            privacyPolicyUrl: nil,
+            lastAnalyzedAt: nil,
+            riskScore: nil,
+            policySignals: nil,
+            sdkMatches: nil,
+            analyticsSdks: nil,
+            discrepancies: nil,
+            dataTypes: nil,
+            scoreBreakdown: nil,
+            analysisStatus: nil,
+            jobId: nil
+        )
     }
 
     private func loadHealthScore() async {

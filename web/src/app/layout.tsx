@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/Providers";
+import { AppTabNav } from "@/components/AppTabNav";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({
         <Providers>
           <SiteHeader />
           {children}
+          <AppTabNav />
         </Providers>
       </body>
     </html>

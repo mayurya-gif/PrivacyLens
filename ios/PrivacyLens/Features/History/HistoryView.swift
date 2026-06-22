@@ -2,58 +2,104 @@ import SwiftUI
 
 struct HistoryView: View {
     @State private var viewModel = HistoryViewModel()
+    @State private var navigationPath = NavigationPath()
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if viewModel.isLoading && viewModel.apps.isEmpty {
-                    ProgressView()
-                } else if let error = viewModel.errorMessage, viewModel.apps.isEmpty {
-                    ContentUnavailableView {
-                        Label("Could not load", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Retry") { Task { await viewModel.load() } }
-                    }
-                } else if viewModel.apps.isEmpty {
-                    ContentUnavailableView {
-                        Label("No history yet", systemImage: "clock")
-                    } description: {
-                        Text("Apps you analyze will appear here.")
-                    }
-                } else {
-                    historyList
+        NavigationStack(path: $navigationPath) {
+            rootContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(Color(.systemGroupedBackground))
+                .navigationTitle("History")
+                .navigationBarTitleDisplayMode(.large)
+                .task { await viewModel.load() }
+                .navigationDestination(for: AppProfile.self) { app in
+                    AppDetailView(app: app)
                 }
+        }
+    }
+
+    @ViewBuilder
+    private var rootContent: some View {
+        if viewModel.isLoading && viewModel.apps.isEmpty {
+            ProgressView()
+        } else if let error = viewModel.errorMessage, viewModel.apps.isEmpty {
+            ContentUnavailableView {
+                Label("Could not load", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Retry") { Task { await viewModel.load() } }
             }
-            .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.large)
-            .task { await viewModel.load() }
-            .refreshable { await viewModel.load() }
+        } else if viewModel.apps.isEmpty {
+            ContentUnavailableView {
+                Label("No history yet", systemImage: "clock")
+            } description: {
+                Text("Apps you analyze will appear here.")
+            }
+        } else {
+            historyList
         }
     }
 
     private var historyList: some View {
-        ScrollView {
-            LazyVStack(spacing: DS.cardSpacing) {
-                Text("\(viewModel.total) app\(viewModel.total == 1 ? "" : "s") analyzed")
-                    .font(DS.captionFont)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, DS.pagePadding)
+        List {
+            Text("\(viewModel.total) app\(viewModel.total == 1 ? "" : "s") analyzed")
+                .font(DS.captionFont)
+                .foregroundStyle(.secondary)
+                .plainHistoryListRow()
 
-                ForEach(viewModel.apps) { app in
-                    HistoryAppRow(
-                        app: app,
-                        isReanalyzing: viewModel.reanalyzingBundleId == app.bundleId,
-                        onReanalyze: { Task { await viewModel.reanalyze(bundleId: app.bundleId) } }
-                    )
-                    .padding(.horizontal, DS.pagePadding)
-                }
+            ForEach(viewModel.apps) { app in
+                HistoryAppRow(
+                    app: app,
+                    isReanalyzing: viewModel.reanalyzingBundleId == app.bundleId,
+                    onReanalyze: { Task { await viewModel.reanalyze(bundleId: app.bundleId) } },
+                    onOpen: { navigationPath.append(appProfileStub(for: app)) }
+                )
+                .plainHistoryListRow()
             }
-            .padding(.vertical, DS.cardSpacing)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
+        .refreshable { await viewModel.load() }
+    }
+
+    private func appProfileStub(for app: AnalyzedAppSummary) -> AppProfile {
+        AppProfile(
+            bundleId: app.bundleId,
+            appName: app.appName,
+            developerName: app.developerName,
+            appStoreUrl: nil,
+            iconUrl: app.iconUrl,
+            category: app.category,
+            privacyPolicyUrl: nil,
+            lastAnalyzedAt: app.lastAnalyzedAt,
+            riskScore: app.overallGrade.map { grade in
+                RiskScore(
+                    overallGrade: grade,
+                    overallScore: app.overallScore ?? 0,
+                    collectionScore: 0,
+                    sharingScore: 0,
+                    consistencyScore: 0,
+                    highRiskSdks: 0,
+                    sellsData: false,
+                    verdict: nil,
+                    criticalCount: nil,
+                    highCount: nil,
+                    mediumCount: nil,
+                    infoCount: nil,
+                    firedSignals: nil
+                )
+            },
+            policySignals: nil,
+            sdkMatches: nil,
+            analyticsSdks: nil,
+            discrepancies: nil,
+            dataTypes: nil,
+            scoreBreakdown: nil,
+            analysisStatus: app.analysisStatus,
+            jobId: nil
+        )
     }
 }
 
@@ -61,12 +107,11 @@ private struct HistoryAppRow: View {
     let app: AnalyzedAppSummary
     let isReanalyzing: Bool
     let onReanalyze: () -> Void
+    let onOpen: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            NavigationLink {
-                AppDetailView(app: appProfileStub)
-            } label: {
+            Button(action: onOpen) {
                 HStack(spacing: 12) {
                     if let iconUrl = app.iconUrl, let url = URL(string: iconUrl) {
                         AsyncImage(url: url) { image in
@@ -124,43 +169,14 @@ private struct HistoryAppRow: View {
         .padding(DS.cardPadding)
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+        .padding(.horizontal, DS.pagePadding)
     }
+}
 
-    private var appProfileStub: AppProfile {
-        AppProfile(
-            bundleId: app.bundleId,
-            appName: app.appName,
-            developerName: app.developerName,
-            appStoreUrl: nil,
-            iconUrl: app.iconUrl,
-            category: app.category,
-            privacyPolicyUrl: nil,
-            lastAnalyzedAt: app.lastAnalyzedAt,
-            riskScore: app.overallGrade.map { grade in
-                RiskScore(
-                    overallGrade: grade,
-                    overallScore: app.overallScore ?? 0,
-                    collectionScore: 0,
-                    sharingScore: 0,
-                    consistencyScore: 0,
-                    highRiskSdks: 0,
-                    sellsData: false,
-                    verdict: nil,
-                    criticalCount: nil,
-                    highCount: nil,
-                    mediumCount: nil,
-                    infoCount: nil,
-                    firedSignals: nil
-                )
-            },
-            policySignals: nil,
-            sdkMatches: nil,
-            analyticsSdks: nil,
-            discrepancies: nil,
-            dataTypes: nil,
-            scoreBreakdown: nil,
-            analysisStatus: app.analysisStatus,
-            jobId: nil
-        )
+private extension View {
+    func plainHistoryListRow() -> some View {
+        listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
     }
 }

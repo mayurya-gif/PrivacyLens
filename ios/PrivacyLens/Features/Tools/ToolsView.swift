@@ -52,6 +52,20 @@ struct ToolsView: View {
                 } footer: {
                     Text("Generate legally grounded letters to send to app developers.")
                 }
+
+                #if DEBUG
+                Section {
+                    NavigationLink {
+                        DeveloperAPISettingsView()
+                    } label: {
+                        Label("API URL", systemImage: "network")
+                    }
+                } header: {
+                    Text("Developer")
+                } footer: {
+                    Text("Required for iPhone device testing. Use your Mac's LAN IP, not localhost.")
+                }
+                #endif
             }
             .navigationTitle("Tools")
             .navigationBarTitleDisplayMode(.large)

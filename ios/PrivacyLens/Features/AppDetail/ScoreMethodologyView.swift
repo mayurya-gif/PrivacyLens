@@ -27,7 +27,7 @@ struct ScoreMethodologyView: View {
                     scoringRules: KpiMethodology.gradeThresholds,
                     appScore: score?.overallGrade,
                     appBreakdown: nil,
-                    startsExpanded: true
+                    startsExpanded: false
                 )
 
                 ForEach(KpiMethodology.items) { item in

@@ -144,3 +144,56 @@ export interface AnalyzedAppsList {
   apps: AnalyzedAppSummary[];
   total: number;
 }
+
+export interface HealthScore {
+  score: number;
+  grade: string;
+  appsScanned: number;
+  criticalApps: number;
+  topRisk: string;
+  improvementTip: string;
+  collectionAvg: number;
+  sharingAvg: number;
+  consistencyAvg: number;
+}
+
+export interface BreachResult {
+  breachName: string;
+  breachDate?: string;
+  dataClasses: string[];
+  isSensitive: boolean;
+  firstDetected: string;
+  emailMasked: string;
+}
+
+export interface BreachRegisterResponse {
+  emailMasked: string;
+  breachCount: number;
+  breaches: BreachResult[];
+}
+
+export interface RightsRequestType {
+  id: string;
+  title: string;
+  law: string;
+}
+
+export interface RightsTemplate {
+  requestType: string;
+  title: string;
+  subject: string;
+  body: string;
+  lawReference: string;
+  recipientHint: string;
+  appName: string;
+  developerName?: string;
+  privacyPolicyUrl?: string;
+}
+
+export interface RemovalStatus {
+  status: string;
+  sitesFound?: number;
+  sitesRemoved?: number;
+  provider?: string;
+  profileId?: string;
+}

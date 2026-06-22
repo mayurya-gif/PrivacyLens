@@ -1,8 +1,14 @@
 import type {
   AnalyzedAppsList,
   AppProfile,
+  BreachRegisterResponse,
+  BreachResult,
+  HealthScore,
   PeerComparison,
   PolicyChange,
+  RemovalStatus,
+  RightsRequestType,
+  RightsTemplate,
   RiskScore,
   SearchResult,
   SignalGroup,
@@ -167,6 +173,82 @@ export async function getPeerComparison(bundleId: string): Promise<PeerCompariso
 export async function searchApps(query: string): Promise<SearchResult[]> {
   return fetchJSON<SearchResult[]>(
     `/search?q=${encodeURIComponent(query)}`,
+    { cache: "no-store" }
+  );
+}
+
+export async function registerDevice(token: string): Promise<void> {
+  await fetchJSON("/devices/register", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+    cache: "no-store",
+  });
+}
+
+export async function getHealthScore(bundleIds: string[]): Promise<HealthScore | null> {
+  if (bundleIds.length === 0) return null;
+  const result = await fetchJSON<HealthScore | { error: string }>("/health-score", {
+    method: "POST",
+    body: JSON.stringify(bundleIds),
+    cache: "no-store",
+  });
+  if ("error" in result) return null;
+  return result;
+}
+
+export async function registerEmailForBreaches(
+  email: string,
+  deviceToken: string
+): Promise<BreachRegisterResponse> {
+  return fetchJSON("/breaches/register-email", {
+    method: "POST",
+    body: JSON.stringify({ email, deviceToken }),
+    cache: "no-store",
+  });
+}
+
+export async function getBreachResults(deviceToken: string): Promise<BreachResult[]> {
+  return fetchJSON(
+    `/breaches/results?deviceToken=${encodeURIComponent(deviceToken)}`,
+    { cache: "no-store" }
+  );
+}
+
+export async function getRightsRequestTypes(): Promise<RightsRequestType[]> {
+  return fetchJSON("/rights/types", { cache: "no-store" });
+}
+
+export async function generateRightsRequest(body: {
+  bundleId: string;
+  requestType: string;
+  userName: string;
+  userEmail: string;
+}): Promise<RightsTemplate> {
+  return fetchJSON("/rights/generate", {
+    method: "POST",
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+}
+
+export async function startDataRemoval(body: {
+  deviceToken: string;
+  firstName: string;
+  lastName: string;
+  city: string;
+  state: string;
+  birthYear: number;
+}): Promise<RemovalStatus> {
+  return fetchJSON("/apps/removal/start", {
+    method: "POST",
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+}
+
+export async function getRemovalStatus(deviceToken: string): Promise<RemovalStatus> {
+  return fetchJSON(
+    `/apps/removal/status?deviceToken=${encodeURIComponent(deviceToken)}`,
     { cache: "no-store" }
   );
 }

@@ -28,6 +28,7 @@ struct ScoreHistoryChartView: View {
                     AxisMarks(position: .leading)
                 }
                 .frame(height: 180)
+                .allowsHitTesting(false)
                 .padding(DS.cardPadding)
             }
         }
