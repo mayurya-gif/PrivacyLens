@@ -22,8 +22,8 @@ from api.services.app_signals import save_app_signals
 from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
 from api.services.change_monitor import snapshot_and_diff
 from api.services.consistency import check_discrepancies, cross_reference_sdks
-from api.services.policy_analyzer import explain_vague_sentences, extract_policy_signals
-from api.services.policy_fetcher import fetch_policy_text
+from api.services.policy_analyzer import extract_policy_signals
+from api.services.policy_fetcher import resolve_policy_text
 from api.services.push import send_push_notifications
 from api.services.signal_catalog import load_signal_catalogue
 from api.services.signal_detector import detect_signals
@@ -36,8 +36,7 @@ from api.services.queue import (
     worker_available,
 )
 from api.services.scorer import apply_vagueness_to_risk_score, build_score_breakdown, compute_score_from_signals
-from api.services.vagueness_persistence import save_vagueness_score
-from api.services.vagueness_scorer import score_policy
+from api.services.vagueness_persistence import compute_and_save_vagueness_score
 
 logger = logging.getLogger(__name__)
 
@@ -150,21 +149,29 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
         nutrition = await fetch_nutrition_label(profile.apple_id)
         await _save_nutrition_label(bundle_id, nutrition, db)
 
-    policy_text = None
-    if profile.privacy_policy_url:
-        policy_text = await fetch_policy_text(profile.privacy_policy_url)
+    metadata = await fetch_app_metadata(bundle_id)
+    if metadata and metadata.get("privacy_policy_url"):
+        profile.privacy_policy_url = metadata["privacy_policy_url"]
+
+    policy_text, resolved_url = await resolve_policy_text(
+        profile.privacy_policy_url,
+        profile.apple_id,
+        metadata.get("seller_url") if metadata else None,
+    )
+    if resolved_url:
+        profile.privacy_policy_url = resolved_url
 
     policy_signals = await extract_policy_signals(policy_text or "")
     policy_signals["raw_policy_text"] = policy_text or ""
 
     v_score = None
     if policy_text and policy_text.strip():
-        v_score = await asyncio.to_thread(score_policy, policy_text)
-        v_score.flagged_sentences = await explain_vague_sentences(
-            v_score.flagged_sentences,
+        v_score = await compute_and_save_vagueness_score(
+            bundle_id,
             profile.app_name,
+            policy_text,
+            db,
         )
-        await save_vagueness_score(bundle_id, v_score, db)
 
     old_signals = await db.execute(
         select(PolicySignal).where(PolicySignal.bundle_id == bundle_id)

@@ -19,6 +19,7 @@ from api.models.schemas import (
 )
 from api.models.app_profile import AppProfile, NutritionLabel, PolicySignal, RiskScore, SdkMatch
 from api.models.vagueness import VaguenessScore as VaguenessScoreModel
+from api.services.vagueness_persistence import ensure_vagueness_score
 from api.models.expansion import RemovalProfile, UserWatchlist
 from api.models.threat_intel import AppSignal
 from api.services.analyzer import (
@@ -285,6 +286,8 @@ async def get_vagueness_score(bundle_id: str, db: AsyncSession = Depends(get_db)
         .limit(1)
     )
     row = result.scalar_one_or_none()
+    if row is None:
+        row = await ensure_vagueness_score(bundle_id, db)
     if row is None:
         raise HTTPException(status_code=404, detail="No vagueness score computed yet.")
     return VaguenessScoreSchema.model_validate(row)
