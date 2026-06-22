@@ -79,7 +79,7 @@ export default async function AppDetailPage({ params }: PageProps) {
         getPeerComparison(decodedId),
       ]);
     } catch {
-      // Vigil endpoints optional when backend is partially available
+      // PrivacyLens endpoints optional when backend is partially available
     }
   }
 

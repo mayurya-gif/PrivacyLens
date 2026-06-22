@@ -18,7 +18,7 @@ HIBP_BASE = "https://haveibeenpwned.com/api/v3"
 
 def _hibp_headers() -> dict[str, str]:
     return {
-        "User-Agent": "PrivacyLens-Privacy-App/1.0",
+        "User-Agent": "PrivacyLens-App/1.0",
         "Accept": "application/json",
         "hibp-api-key": os.environ.get("HIBP_API_KEY", ""),
     }

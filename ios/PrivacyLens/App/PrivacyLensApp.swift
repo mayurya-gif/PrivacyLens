@@ -6,12 +6,32 @@ import UserNotifications
 struct PrivacyLensApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    init() {
+        migrateLegacyUserDefaultsKeys()
+    }
+
     var body: some Scene {
         WindowGroup {
             MainTabView()
                 .environment(AppEnvironment())
         }
-        .modelContainer(for: [WatchedApp.self, GradeAlert.self])
+        .modelContainer(AppModelContainer.shared)
+    }
+
+    /// One-time migration from the legacy Vigil UserDefaults namespace.
+    private func migrateLegacyUserDefaultsKeys() {
+        let defaults = UserDefaults.standard
+        let migrations: [(old: String, new: String)] = [
+            ("vigil.deviceToken", "privacylens.deviceToken"),
+            ("vigil.isPremium", "privacylens.isPremium"),
+            ("vigil.apiBaseURL", "privacylens.apiBaseURL"),
+        ]
+        for (old, new) in migrations {
+            if let value = defaults.object(forKey: old) {
+                defaults.set(value, forKey: new)
+                defaults.removeObject(forKey: old)
+            }
+        }
     }
 }
 
