@@ -50,8 +50,24 @@ enum Endpoints {
         baseURL.appendingPathComponent("apps/\(bundleId)/peers")
     }
 
+    static func archivedGrade(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/archived-grade")
+    }
+
     static func vaguenessScore(bundleId: String) -> URL {
         baseURL.appendingPathComponent("apps/\(bundleId)/vagueness")
+    }
+
+    static func scoreBreakdown(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/score-breakdown")
+    }
+
+    static func evidenceTrail(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/evidence-trail")
+    }
+
+    static func gradeDiff(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/grade-diff")
     }
 
     static func registerDevice() -> URL {

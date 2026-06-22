@@ -102,7 +102,7 @@ struct AppListView: View {
                         }
                 }
 
-                ForEach(viewModel.apps) { app in
+                ForEach(viewModel.appsSortedBySeverity) { app in
                     NavigationLink(value: app) {
                         AppRowCard(app: app)
                     }

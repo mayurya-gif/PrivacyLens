@@ -1,6 +1,8 @@
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -276,6 +278,42 @@ async def family_safety_scan(bundle_id: str, db: AsyncSession = Depends(get_db))
     ]
 
 
+@router.post("/admin/rescore-all")
+async def trigger_rescore(
+    dry_run: bool = False,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Trigger a full re-score of all apps under Model v2.0.
+    Set dry_run=true to preview changes without writing to DB.
+    """
+    os.environ["DRY_RUN"] = "true" if dry_run else "false"
+
+    from api.jobs.rescore_all import rescore_all
+
+    summary = await rescore_all(db)
+    return summary
+
+
+@router.get("/{bundle_id}/archived-grade")
+async def get_archived_grade(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    """Return the v1.0 grade for comparison in the grade-changed banner."""
+    result = await db.execute(
+        text(
+            """
+            SELECT overall_grade FROM risk_scores_archive
+            WHERE bundle_id = :b AND model_version = 'v1.0'
+            ORDER BY archived_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    row = result.first()
+    if not row:
+        return {"grade": None}
+    return {"grade": row[0]}
+
+
 @router.get("/{bundle_id}/vagueness", response_model=VaguenessScoreSchema)
 async def get_vagueness_score(bundle_id: str, db: AsyncSession = Depends(get_db)):
     """Return the vagueness (policy clarity) score for an app."""
@@ -363,3 +401,374 @@ async def reanalyze(
         if msg.startswith("App not found"):
             raise AppNotFoundError(bundle_id) from e
         raise AnalysisError(msg) from e
+
+
+# Phase 23A — score breakdown route
+@router.get("/{bundle_id}/score-breakdown")
+async def get_score_breakdown(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Returns a structured breakdown of every component that contributed
+    to this app's current grade. Used by the iOS Score Breakdown Panel.
+    All values are sourced from stored data — no re-computation.
+    """
+    score_result = await db.execute(
+        text(
+            """
+            SELECT rs.*, ap.app_name, ap.category
+            FROM risk_scores rs
+            JOIN app_profiles ap ON ap.bundle_id = rs.bundle_id
+            WHERE rs.bundle_id = :b
+            ORDER BY rs.computed_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    score = score_result.mappings().first()
+    if not score:
+        raise HTTPException(status_code=404, detail="No score found")
+
+    label_result = await db.execute(
+        text(
+            """
+            SELECT data_types, is_tracking, tracking_domains, declared_sdks, fetched_at
+            FROM nutrition_labels WHERE bundle_id = :b
+            ORDER BY fetched_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    label = label_result.mappings().first()
+
+    vagueness_result = await db.execute(
+        text(
+            """
+            SELECT overall_score, grade, modality_density, condition_density,
+                   generalization_density, quantifier_density, specificity_score,
+                   flesch_kincaid_grade, word_count, sentence_count, flagged_sentences
+            FROM vagueness_scores WHERE bundle_id = :b
+            ORDER BY computed_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    vagueness = vagueness_result.mappings().first()
+
+    signals_result = await db.execute(
+        text(
+            """
+            SELECT as_.signal_key, as_.evidence, ts.tier, ts.title,
+                   ts.arc, ts.score_penalty, ts.source
+            FROM app_signals as_
+            JOIN threat_signals ts ON ts.signal_key = as_.signal_key
+            WHERE as_.bundle_id = :b AND as_.fired = TRUE
+            ORDER BY ts.score_penalty DESC
+            """
+        ),
+        {"b": bundle_id},
+    )
+    signals = signals_result.mappings().all()
+
+    arc_signals: dict = {"collection": [], "sharing": [], "consistency": []}
+    for sig in signals:
+        arc = sig["arc"]
+        if arc in arc_signals and len(arc_signals[arc]) < 3:
+            arc_signals[arc].append(
+                {
+                    "signalKey": sig["signal_key"],
+                    "title": sig["title"],
+                    "tier": sig["tier"],
+                    "penalty": sig["score_penalty"],
+                    "evidence": sig["evidence"],
+                    "source": sig["source"],
+                }
+            )
+
+    computed_grade = score.get("computed_grade")
+    overall_grade = score["overall_grade"]
+    was_overridden = computed_grade is not None and computed_grade != overall_grade
+
+    return {
+        "bundleId": bundle_id,
+        "appName": score["app_name"],
+        "overallGrade": overall_grade,
+        "computedGrade": computed_grade,
+        "overrideReason": score.get("override_reason"),
+        "wasOverridden": was_overridden,
+        "modelVersion": score.get("model_version"),
+        "computedAt": score["computed_at"].isoformat(),
+        "arcs": {
+            "collection": {
+                "score": round(score["collection_score"] * 100),
+                "weightPct": 40,
+                "label": "Data collection breadth",
+                "description": (
+                    "How many sensitive data types this app declares collecting "
+                    "in its App Store nutrition label, weighted by sensitivity."
+                ),
+                "topSignals": arc_signals["collection"],
+                "dataTypes": dict(label["data_types"] or {}) if label else {},
+                "isTracking": bool(label["is_tracking"]) if label else False,
+            },
+            "sharing": {
+                "score": round(score["sharing_score"] * 100),
+                "weightPct": 40,
+                "label": "Third-party sharing",
+                "description": (
+                    "Whether the app embeds known advertising or tracking SDKs "
+                    "and how many named companies receive your data."
+                ),
+                "topSignals": arc_signals["sharing"],
+                "sdkCount": len(label["declared_sdks"] or []) if label else 0,
+            },
+            "clarity": {
+                "score": round(score["consistency_score"] * 100),
+                "weightPct": 20,
+                "label": "Policy clarity",
+                "description": (
+                    "How clearly and specifically the privacy policy describes "
+                    "data practices, based on vagueness language analysis."
+                ),
+                "topSignals": arc_signals["consistency"],
+                "vaguenessDetail": {
+                    "modalityDensity": vagueness["modality_density"] if vagueness else None,
+                    "conditionDensity": vagueness["condition_density"] if vagueness else None,
+                    "specificityScore": vagueness["specificity_score"] if vagueness else None,
+                    "readingGrade": vagueness["flesch_kincaid_grade"] if vagueness else None,
+                    "wordCount": vagueness["word_count"] if vagueness else None,
+                }
+                if vagueness
+                else None,
+            },
+        },
+    }
+
+
+# Phase 23B — evidence trail route
+@router.get("/{bundle_id}/evidence-trail")
+async def get_evidence_trail(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Returns every fired signal with its complete evidence chain:
+    exact source document, date accessed, and the specific
+    text or data field that triggered the signal.
+    """
+    rows_result = await db.execute(
+        text(
+            """
+            SELECT
+                as_.signal_key,
+                as_.evidence,
+                as_.detected_at,
+                ts.tier,
+                ts.title,
+                ts.description,
+                ts.source,
+                ts.arc,
+                ts.score_penalty,
+                nl.fetched_at        AS label_fetched_at,
+                ps.analyzed_at       AS policy_analyzed_at,
+                ap.privacy_policy_url
+            FROM app_signals as_
+            JOIN threat_signals ts  ON ts.signal_key = as_.signal_key
+            JOIN app_profiles ap    ON ap.bundle_id = as_.bundle_id
+            LEFT JOIN nutrition_labels nl
+                ON nl.bundle_id = as_.bundle_id
+            LEFT JOIN policy_signals ps
+                ON ps.bundle_id = as_.bundle_id
+            WHERE as_.bundle_id = :b AND as_.fired = TRUE
+            ORDER BY
+                CASE ts.tier
+                    WHEN 'critical' THEN 1
+                    WHEN 'high'     THEN 2
+                    WHEN 'medium'   THEN 3
+                    ELSE 4
+                END,
+                ts.score_penalty DESC
+            """
+        ),
+        {"b": bundle_id},
+    )
+    rows = rows_result.mappings().all()
+
+    source_map = {
+        "policy_extraction": "Privacy Policy",
+        "sdk_database": "Tracker Database (Exodus Privacy / DuckDuckGo Tracker Radar)",
+        "nutrition_label": "Apple App Store Privacy Label",
+        "consistency_check": "Consistency Analysis (Label vs. Policy)",
+        "att_framework": "Apple ATT Framework Declaration",
+    }
+
+    evidence_items = []
+    seen_keys: set[str] = set()
+    for row in rows:
+        if row["signal_key"] in seen_keys:
+            continue
+        seen_keys.add(row["signal_key"])
+
+        source_type = row["source"]
+        if source_type == "nutrition_label":
+            source_url = f"https://apps.apple.com/app/{bundle_id}"
+            accessed_at = (
+                row["label_fetched_at"].isoformat()
+                if row["label_fetched_at"]
+                else None
+            )
+        elif source_type in ("policy_extraction", "consistency_check"):
+            source_url = row["privacy_policy_url"]
+            accessed_at = (
+                row["policy_analyzed_at"].isoformat()
+                if row["policy_analyzed_at"]
+                else None
+            )
+        else:
+            source_url = "https://reports.exodus-privacy.eu.org/api/trackers"
+            accessed_at = row["detected_at"].isoformat()
+
+        evidence_items.append(
+            {
+                "signalKey": row["signal_key"],
+                "tier": row["tier"],
+                "title": row["title"],
+                "description": row["description"],
+                "arc": row["arc"],
+                "penalty": row["score_penalty"],
+                "evidenceText": row["evidence"],
+                "sourceType": source_type,
+                "sourceLabel": source_map.get(source_type, source_type),
+                "sourceUrl": source_url,
+                "accessedAt": accessed_at,
+                "detectedAt": row["detected_at"].isoformat(),
+                "disclaimer": (
+                    "This is PrivacyLens's interpretation of publicly available "
+                    "information. It is an independent assessment, not a legal finding."
+                ),
+            }
+        )
+
+    return {"bundleId": bundle_id, "evidenceTrail": evidence_items}
+
+
+def _diff_plain_english(
+    old_grade: str,
+    new_grade: str,
+    direction: str,
+    override_reason: str | None,
+    arc_changes: list,
+) -> str:
+    if direction == "unchanged":
+        return "This grade did not change when we updated our scoring model."
+    if direction == "improved":
+        return (
+            f"This app's grade improved from {old_grade} to {new_grade} "
+            f"under our updated scoring model, which more accurately rewards "
+            f"specific and honest privacy disclosures."
+        )
+    if override_reason:
+        short = override_reason.split(".")[0]
+        return f"This grade worsened from {old_grade} to {new_grade}. {short}."
+    if arc_changes:
+        biggest = max(arc_changes, key=lambda x: abs(x["delta"]))
+        direction_word = "fell" if biggest["delta"] < 0 else "rose"
+        return (
+            f"This grade moved from {old_grade} to {new_grade}. "
+            f"The biggest change: {biggest['label']} score "
+            f"{direction_word} by {abs(biggest['delta'])} points "
+            f"under the updated scoring model."
+        )
+    return f"Grade changed from {old_grade} to {new_grade} under Model v2.0."
+
+
+# Phase 23C — grade change diff route
+@router.get("/{bundle_id}/grade-diff")
+async def get_grade_diff(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    """
+    Returns old vs new grade comparison for display in the
+    Grade Change Diff View. Requires risk_scores_archive populated.
+    """
+    current_result = await db.execute(
+        text(
+            """
+            SELECT overall_grade, overall_score, consistency_score,
+                   collection_score, sharing_score, model_version,
+                   computed_grade, override_reason, computed_at
+            FROM risk_scores WHERE bundle_id = :b
+            ORDER BY computed_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    current = current_result.mappings().first()
+
+    archived_result = await db.execute(
+        text(
+            """
+            SELECT overall_grade, overall_score, collection_score,
+                   sharing_score, consistency_score, model_version,
+                   original_computed_at
+            FROM risk_scores_archive
+            WHERE bundle_id = :b AND model_version = 'v1.0'
+            ORDER BY archived_at DESC LIMIT 1
+            """
+        ),
+        {"b": bundle_id},
+    )
+    archived = archived_result.mappings().first()
+
+    if not current:
+        raise HTTPException(status_code=404, detail="No current score")
+    if not archived:
+        return {"hasDiff": False, "reason": "No archived score available"}
+
+    grade_order = ["A", "B", "C", "D", "F"]
+    old_grade = archived["overall_grade"]
+    new_grade = current["overall_grade"]
+
+    old_idx = grade_order.index(old_grade) if old_grade in grade_order else 0
+    new_idx = grade_order.index(new_grade) if new_grade in grade_order else 0
+
+    direction = (
+        "worsened"
+        if new_idx > old_idx
+        else "improved"
+        if new_idx < old_idx
+        else "unchanged"
+    )
+
+    arc_changes = []
+    for arc, label in [
+        ("collection_score", "Data collection"),
+        ("sharing_score", "Third-party sharing"),
+        ("consistency_score", "Policy clarity"),
+    ]:
+        old_val = round((archived.get(arc) or 0) * 100)
+        new_val = round((current.get(arc) or 0) * 100)
+        if abs(old_val - new_val) >= 2:
+            arc_changes.append(
+                {
+                    "arc": arc,
+                    "label": label,
+                    "oldScore": old_val,
+                    "newScore": new_val,
+                    "delta": new_val - old_val,
+                }
+            )
+
+    override_applied = current["computed_grade"] != current["overall_grade"]
+
+    return {
+        "hasDiff": direction != "unchanged",
+        "direction": direction,
+        "oldGrade": old_grade,
+        "newGrade": new_grade,
+        "oldModel": archived["model_version"],
+        "newModel": current["model_version"],
+        "overrideApplied": override_applied,
+        "overrideReason": current.get("override_reason"),
+        "arcChanges": arc_changes,
+        "plainEnglish": _diff_plain_english(
+            old_grade,
+            new_grade,
+            direction,
+            current.get("override_reason"),
+            arc_changes,
+        ),
+    }

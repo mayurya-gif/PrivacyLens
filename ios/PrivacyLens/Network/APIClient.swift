@@ -117,6 +117,24 @@ actor APIClient {
         try await get(url: Endpoints.vaguenessScore(bundleId: bundleId))
     }
 
+    func getArchivedGrade(bundleId: String) async throws -> String? {
+        struct GradeResponse: Decodable { let grade: String? }
+        let resp: GradeResponse = try await get(url: Endpoints.archivedGrade(bundleId: bundleId))
+        return resp.grade
+    }
+
+    func getScoreBreakdown(bundleId: String) async throws -> ScoreBreakdownDetail {
+        try await get(url: Endpoints.scoreBreakdown(bundleId: bundleId))
+    }
+
+    func getEvidenceTrail(bundleId: String) async throws -> EvidenceTrailResponse {
+        try await get(url: Endpoints.evidenceTrail(bundleId: bundleId))
+    }
+
+    func getGradeDiff(bundleId: String) async throws -> GradeDiff {
+        try await get(url: Endpoints.gradeDiff(bundleId: bundleId))
+    }
+
     func registerDeviceToken(_ token: String) async throws {
         struct Body: Encodable { let token: String }
         struct EmptyResponse: Decodable {}

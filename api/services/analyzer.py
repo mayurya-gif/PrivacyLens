@@ -35,7 +35,13 @@ from api.services.queue import (
     redis_available,
     worker_available,
 )
-from api.services.scorer import apply_vagueness_to_risk_score, build_score_breakdown, compute_score_from_signals
+from api.services.scorer import (
+    apply_grade_override,
+    apply_vagueness_to_risk_score,
+    build_score_breakdown,
+    compute_score_from_signals,
+    generate_verdict,
+)
 from api.services.vagueness_persistence import compute_and_save_vagueness_score
 
 logger = logging.getLogger(__name__)
@@ -231,6 +237,25 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
     if v_score is not None:
         score = apply_vagueness_to_risk_score(score, v_score)
 
+    computed_grade = score.overall_grade
+    final_grade, override_reason = apply_grade_override(
+        computed_grade,
+        score.fired_signals or [],
+    )
+    score.overall_grade = final_grade
+    tier_counts = {
+        "critical": score.critical_count,
+        "high": score.high_count,
+        "medium": score.medium_count,
+        "info": score.info_count,
+    }
+    score.verdict = generate_verdict(
+        final_grade,
+        score.sells_data,
+        tier_counts,
+        score.fired_signals or [],
+    )
+
     db.add(
         RiskScoreModel(
             bundle_id=bundle_id,
@@ -247,6 +272,9 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
             medium_count=score.medium_count,
             info_count=score.info_count,
             fired_signals=score.fired_signals,
+            model_version="v2.0",
+            computed_grade=computed_grade,
+            override_reason=override_reason,
         )
     )
 

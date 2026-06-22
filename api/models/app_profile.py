@@ -95,6 +95,9 @@ class RiskScore(Base):
     medium_count: Mapped[int | None] = mapped_column(Integer, default=0)
     info_count: Mapped[int | None] = mapped_column(Integer, default=0)
     fired_signals: Mapped[list | None] = mapped_column(JSONB, default=list)
+    model_version: Mapped[str | None] = mapped_column(Text, default="v1.0")
+    computed_grade: Mapped[str | None] = mapped_column(Text)
+    override_reason: Mapped[str | None] = mapped_column(Text)
     computed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     app: Mapped["AppProfile"] = relationship(back_populates="risk_scores")

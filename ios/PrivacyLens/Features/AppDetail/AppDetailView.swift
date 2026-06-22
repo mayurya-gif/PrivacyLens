@@ -7,6 +7,7 @@ struct AppDetailView: View {
     @State private var store = StoreKitManager.shared
     @State private var showPaywall = false
     @State private var showRightsSheet = false
+    @Environment(\.modelContext) private var modelContext
 
     init(app: AppProfile) {
         self.app = app
@@ -17,18 +18,41 @@ struct AppDetailView: View {
         VerticalScrollContainer {
             VStack(spacing: DS.sectionSpacing) {
                 appHeaderSection
-                heroSection
 
-                if viewModel.riskScore == nil && !viewModel.isLoading {
-                    offlineSection
+                if viewModel.shouldShowGradeChangedBanner {
+                    if let diff = viewModel.gradeDiff, diff.hasDiff {
+                        GradeChangeDiffView(
+                            diff: diff,
+                            onDismiss: { viewModel.dismissGradeChangedBanner(modelContext: modelContext) }
+                        )
+                    } else {
+                        GradeChangedBanner(
+                            oldGrade: viewModel.previousGrade ?? "A",
+                            newGrade: viewModel.riskScore?.overallGrade ?? "A",
+                            reason: viewModel.riskScore?.overrideDescription,
+                            onDismiss: { viewModel.dismissGradeChangedBanner(modelContext: modelContext) }
+                        )
+                    }
+                }
+
+                if let group = viewModel.signalGroup, !group.critical.isEmpty {
+                    CriticalAlertStrip(signals: group.critical)
                 }
 
                 if let score = viewModel.riskScore, let verdict = score.verdict, !verdict.isEmpty {
                     VerdictBanner(verdict: verdict, grade: score.overallGrade)
                 }
 
-                if let group = viewModel.signalGroup, group.hasCritical {
-                    CriticalAlertStrip(signals: group.critical)
+                heroSection
+
+                if let score = viewModel.riskScore,
+                   score.wasOverridden,
+                   let reason = score.overrideDescription {
+                    OverrideExplanationBanner(reason: reason)
+                }
+
+                if viewModel.riskScore == nil && !viewModel.isLoading {
+                    offlineSection
                 }
 
                 if !viewModel.criticalFlags.isEmpty {
@@ -44,6 +68,14 @@ struct AppDetailView: View {
                 }
 
                 arcBreakdownSection
+
+                if let bd = viewModel.scoreBreakdownDetail {
+                    ScoreBreakdownPanelView(breakdown: bd)
+                }
+
+                if !viewModel.evidenceItems.isEmpty {
+                    EvidenceTrailView(items: viewModel.evidenceItems)
+                }
 
                 if viewModel.riskScore != nil {
                     ScoreMethodologyView(
@@ -76,11 +108,11 @@ struct AppDetailView: View {
                     PeerComparisonView(peer: peer)
                 }
 
-                ChangeTimelineView(changes: viewModel.policyChanges)
-
                 if let vagueness = viewModel.vaguenessScore {
                     VaguenessScoreView(score: vagueness)
                 }
+
+                ChangeTimelineView(changes: viewModel.policyChanges)
 
                 legalRightsSection
 
@@ -123,6 +155,7 @@ struct AppDetailView: View {
         }
         .task {
             await viewModel.load()
+            await viewModel.checkGradeChange(modelContext: modelContext)
             if store.isFamilyPlan {
                 await viewModel.loadFamilySignals()
             }
@@ -305,6 +338,23 @@ struct AppDetailView: View {
             if let score = viewModel.riskScore {
                 GradeRingView(score: score, size: 200)
                     .padding(.top, 8)
+
+                Link(destination: URL(string: "https://privacylens.app/methodology")!) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 11))
+                        Text("How is this grade calculated?")
+                            .font(.system(size: 11))
+                    }
+                    .foregroundStyle(Color(hex: "#007AFF"))
+                }
+                .padding(.top, 4)
+
+                DataFreshnessView(
+                    computedAt: viewModel.riskScore?.computedAt.flatMap {
+                        ISO8601DateFormatter().date(from: $0)
+                    }
+                )
             } else if viewModel.isLoading {
                 ProgressView("Analyzing privacy profile…")
                     .padding(60)

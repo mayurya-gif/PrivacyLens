@@ -216,31 +216,3 @@ struct SignalRow: View {
         }
     }
 }
-
-struct CriticalAlertStrip: View {
-    let signals: [ThreatSignal]
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Color(hex: "#FF3B30"))
-                .font(.system(size: 16))
-
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(signals) { signal in
-                    Text(signal.title)
-                        .font(DS.captionFont.weight(.semibold))
-                        .foregroundStyle(Color(hex: "#FF3B30"))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color(hex: "#FF3B30").opacity(0.12))
-                        .clipShape(Capsule())
-                }
-            }
-        }
-        .padding(DS.cardPadding)
-        .background(Color(hex: "#FF3B30").opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
-        .padding(.horizontal, DS.pagePadding)
-    }
-}

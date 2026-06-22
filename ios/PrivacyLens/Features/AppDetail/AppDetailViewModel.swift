@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftData
 
 @MainActor
 @Observable
@@ -23,6 +24,11 @@ final class AppDetailViewModel {
     var isLoading = false
     var isReanalyzing = false
     var errorMessage: String?
+    var shouldShowGradeChangedBanner = false
+    var previousGrade: String?
+    var scoreBreakdownDetail: ScoreBreakdownDetail?
+    var evidenceItems: [EvidenceItem] = []
+    var gradeDiff: GradeDiff?
 
     init(app: AppProfile) {
         self.app = app
@@ -70,6 +76,9 @@ final class AppDetailViewModel {
                 group.addTask { await self.loadPeers() }
                 group.addTask { await self.loadVaguenessScore() }
                 group.addTask { await self.loadRecommendations() }
+                group.addTask { await self.loadScoreBreakdownDetail() }
+                group.addTask { await self.loadEvidenceTrail() }
+                group.addTask { await self.loadGradeDiff() }
             }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Could not load privacy profile."
@@ -108,6 +117,21 @@ final class AppDetailViewModel {
         recommendations = (try? await APIClient.shared.getRecommendations(bundleId: app.bundleId)) ?? []
     }
 
+    private func loadScoreBreakdownDetail() async {
+        scoreBreakdownDetail = try? await APIClient.shared.getScoreBreakdown(
+            bundleId: app.bundleId
+        )
+    }
+
+    private func loadEvidenceTrail() async {
+        let resp = try? await APIClient.shared.getEvidenceTrail(bundleId: app.bundleId)
+        evidenceItems = resp?.evidenceTrail ?? []
+    }
+
+    private func loadGradeDiff() async {
+        gradeDiff = try? await APIClient.shared.getGradeDiff(bundleId: app.bundleId)
+    }
+
     private func apply(_ profile: AppProfile) {
         riskScore = profile.riskScore
         policySignals = profile.policySignals
@@ -133,9 +157,47 @@ final class AppDetailViewModel {
                 group.addTask { await self.loadPeers() }
                 group.addTask { await self.loadVaguenessScore() }
                 group.addTask { await self.loadRecommendations() }
+                group.addTask { await self.loadScoreBreakdownDetail() }
+                group.addTask { await self.loadEvidenceTrail() }
+                group.addTask { await self.loadGradeDiff() }
             }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Re-analysis failed."
+        }
+    }
+
+    func checkGradeChange(modelContext: ModelContext) async {
+        guard let score = riskScore, score.modelVersion == "v2.0" else { return }
+
+        let bundleId = app.bundleId
+        let descriptor = FetchDescriptor<WatchedApp>(
+            predicate: #Predicate { $0.bundleId == bundleId }
+        )
+        guard let watched = try? modelContext.fetch(descriptor).first else { return }
+
+        if watched.seenModelVersion == "v2.0" {
+            return
+        }
+
+        previousGrade = try? await APIClient.shared.getArchivedGrade(bundleId: app.bundleId)
+        if let prev = previousGrade, prev != score.overallGrade {
+            shouldShowGradeChangedBanner = true
+        } else if previousGrade == nil && watched.lastKnownGrade != nil && watched.lastKnownGrade != score.overallGrade {
+            previousGrade = watched.lastKnownGrade
+            shouldShowGradeChangedBanner = true
+        }
+    }
+
+    func dismissGradeChangedBanner(modelContext: ModelContext) {
+        shouldShowGradeChangedBanner = false
+        let bundleId = app.bundleId
+        let descriptor = FetchDescriptor<WatchedApp>(
+            predicate: #Predicate { $0.bundleId == bundleId }
+        )
+        if let watched = try? modelContext.fetch(descriptor).first {
+            watched.seenModelVersion = "v2.0"
+            watched.lastKnownGrade = riskScore?.overallGrade
+            try? modelContext.save()
         }
     }
 }

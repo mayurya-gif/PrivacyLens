@@ -88,7 +88,11 @@ struct HistoryView: View {
                     highCount: nil,
                     mediumCount: nil,
                     infoCount: nil,
-                    firedSignals: nil
+                    firedSignals: nil,
+                    modelVersion: nil,
+                    computedGrade: nil,
+                    overrideReason: nil,
+                    computedAt: nil
                 )
             },
             policySignals: nil,

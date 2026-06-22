@@ -19,6 +19,9 @@ class RiskScoreSchema(BaseModel):
     medium_count: int | None = Field(default=None, alias="mediumCount")
     info_count: int | None = Field(default=None, alias="infoCount")
     fired_signals: list[str] | None = Field(default=None, alias="firedSignals")
+    model_version: str | None = Field(default=None, alias="modelVersion")
+    computed_grade: str | None = Field(default=None, alias="computedGrade")
+    override_reason: str | None = Field(default=None, alias="overrideReason")
     computed_at: datetime | None = Field(default=None, alias="computedAt")
 
 

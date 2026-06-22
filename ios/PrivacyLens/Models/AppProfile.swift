@@ -51,6 +51,22 @@ struct RiskScore: Codable, Hashable {
     let mediumCount: Int?
     let infoCount: Int?
     let firedSignals: [String]?
+    let modelVersion: String?
+    let computedGrade: String?
+    let overrideReason: String?
+    let computedAt: String?
+}
+
+extension RiskScore {
+    var wasOverridden: Bool {
+        computedGrade != nil && computedGrade != overallGrade
+    }
+
+    var overrideDescription: String? {
+        guard wasOverridden, let reason = overrideReason else { return nil }
+        return reason.components(separatedBy: ".").first?
+            .trimmingCharacters(in: .whitespaces)
+    }
 }
 
 struct ScoreBreakdownLine: Codable, Hashable, Identifiable {

@@ -103,4 +103,28 @@ final class AppListViewModel {
         watched.lastKnownGrade = newGrade
         try? modelContext.save()
     }
+
+    var appsSortedBySeverity: [AppProfile] {
+        apps.sorted { a, b in
+            let tierA = severityTier(for: a)
+            let tierB = severityTier(for: b)
+            if tierA != tierB { return tierA < tierB }
+            let gradeOrder = ["F", "D", "C", "B", "A"]
+            let gA = gradeOrder.firstIndex(of: a.riskScore?.overallGrade ?? "A") ?? 4
+            let gB = gradeOrder.firstIndex(of: b.riskScore?.overallGrade ?? "A") ?? 4
+            if gA != gB { return gA < gB }
+            return a.appName < b.appName
+        }
+    }
+
+    private func severityTier(for app: AppProfile) -> Int {
+        guard let score = app.riskScore else { return 3 }
+        if score.wasOverridden { return 0 }
+        switch score.overallGrade {
+        case "F": return 1
+        case "D": return 2
+        case "C": return 3
+        default:  return 4
+        }
+    }
 }

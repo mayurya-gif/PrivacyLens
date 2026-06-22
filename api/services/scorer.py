@@ -282,3 +282,116 @@ def compute_score(
             for s in SIGNALS
         }
     return compute_score_from_signals(signals, signal_catalogue, sdk_matches)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Phase 22B — Grade override layer
+# Added below existing scoring functions. Do not modify anything above.
+# ─────────────────────────────────────────────────────────────────────────────
+
+HARD_FLOOR_F: frozenset[str] = frozenset({
+    "data_sold",
+    "fingerprinting_sdk",
+    "children_data",
+    "label_policy_mismatch",
+    "third_party_ads_minors",
+})
+
+SOFT_FLOOR_D: frozenset[str] = frozenset({
+    "no_deletion_mechanism",
+    "coppa_risk",
+    "indefinite_retention",
+    "unsafe_international_transfer",
+})
+
+HIGH_SIGNAL_CAP = 3
+
+OVERRIDE_GRADE_ORDER: list[str] = ["A", "B", "C", "D", "F"]
+
+HIGH_SIGNAL_KEYS: frozenset[str] = frozenset({
+    "high_risk_ad_sdk",
+    "precise_location_linked",
+    "health_financial_shared",
+    "indefinite_retention",
+    "unsafe_international_transfer",
+    "undisclosed_sdk_domains",
+})
+
+
+def _lower_grade(a: str, b: str) -> str:
+    """Return whichever grade is worse (lower). Override can only lower."""
+    idx_a = OVERRIDE_GRADE_ORDER.index(a) if a in OVERRIDE_GRADE_ORDER else 0
+    idx_b = OVERRIDE_GRADE_ORDER.index(b) if b in OVERRIDE_GRADE_ORDER else 0
+    return OVERRIDE_GRADE_ORDER[max(idx_a, idx_b)]
+
+
+def apply_grade_override(
+    computed_grade: str,
+    fired_signal_keys: list[str],
+) -> tuple[str, str | None]:
+    """
+    Apply grade override rules to a computed arc-score grade.
+
+    Rules can ONLY lower the grade, never raise it.
+    Returns (final_grade, override_reason) where override_reason
+    is None if no override was applied.
+    """
+    fired_set = set(fired_signal_keys)
+    final_grade = computed_grade
+    override_reason: str | None = None
+
+    hard_hits = fired_set & HARD_FLOOR_F
+    if hard_hits:
+        final_grade = _lower_grade(final_grade, "F")
+        hit_names = ", ".join(sorted(hard_hits))
+        override_reason = (
+            f"Grade lowered to F: critical violation detected "
+            f"({hit_names}). This represents active deception or a "
+            f"legal violation, not just poor privacy practice."
+        )
+
+    if not hard_hits:
+        soft_hits = fired_set & SOFT_FLOOR_D
+        if soft_hits:
+            final_grade = _lower_grade(final_grade, "D")
+            hit_names = ", ".join(sorted(soft_hits))
+            override_reason = (
+                f"Grade lowered to D: serious violation detected "
+                f"({hit_names})."
+            )
+
+    high_hits = fired_set & HIGH_SIGNAL_KEYS
+    if len(high_hits) >= HIGH_SIGNAL_CAP:
+        if final_grade not in ("D", "F"):
+            final_grade = _lower_grade(final_grade, "C")
+            if override_reason is None:
+                override_reason = (
+                    f"Grade capped at C: {len(high_hits)} high-risk "
+                    f"signals detected simultaneously."
+                )
+
+    return final_grade, override_reason
+
+
+def grade_changed_notification_text(
+    app_name: str,
+    old_grade: str,
+    new_grade: str,
+    override_reason: str | None,
+) -> tuple[str, str]:
+    """Generate push notification title and body for a grade change."""
+    title = f"PrivacyLens: {app_name} grade changed"
+
+    if override_reason:
+        reason_short = override_reason.split(".")[0]
+        body = (
+            f"{app_name} dropped from {old_grade} to {new_grade}. "
+            f"{reason_short}."
+        )
+    else:
+        body = (
+            f"{app_name} dropped from {old_grade} to {new_grade} "
+            f"under PrivacyLens's updated scoring model. Tap to see why."
+        )
+
+    return title, body
