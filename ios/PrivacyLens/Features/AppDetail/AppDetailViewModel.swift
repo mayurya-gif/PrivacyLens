@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 
+@MainActor
 @Observable
 final class AppDetailViewModel {
     let app: AppProfile
@@ -16,6 +17,7 @@ final class AppDetailViewModel {
     var signalGroup: SignalGroup?
     var policyChanges: [PolicyChange] = []
     var peerComparison: PeerComparison?
+    var vaguenessScore: VaguenessScore?
     var recommendations: [AppRecommendation] = []
     var familySignals: [FamilySafetySignal] = []
     var isLoading = false
@@ -39,21 +41,34 @@ final class AppDetailViewModel {
         errorMessage = nil
         defer { isLoading = false }
 
-        do {
+        let apiOnline = await APIClient.shared.pingHealth()
+        if !apiOnline {
+            errorMessage = APIError.serverUnavailable.errorDescription
             if riskScore == nil {
+                return
+            }
+        }
+
+        do {
+            if apiOnline {
                 let profile = try await APIClient.shared.getAppProfile(bundleId: app.bundleId)
                 apply(profile)
                 if profile.riskScore == nil && profile.analysisStatus != "complete" {
                     let analyzed = try await APIClient.shared.analyzeApp(bundleId: app.bundleId)
                     apply(analyzed)
                 }
+            } else if riskScore == nil {
+                return
             }
+
+            guard apiOnline else { return }
 
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { await self.loadScoreHistory() }
                 group.addTask { await self.loadSignals() }
                 group.addTask { await self.loadChanges() }
                 group.addTask { await self.loadPeers() }
+                group.addTask { await self.loadVaguenessScore() }
                 group.addTask { await self.loadRecommendations() }
             }
         } catch {
@@ -85,6 +100,10 @@ final class AppDetailViewModel {
         peerComparison = try? await APIClient.shared.getPeers(bundleId: app.bundleId)
     }
 
+    private func loadVaguenessScore() async {
+        vaguenessScore = try? await APIClient.shared.getVaguenessScore(bundleId: app.bundleId)
+    }
+
     private func loadRecommendations() async {
         recommendations = (try? await APIClient.shared.getRecommendations(bundleId: app.bundleId)) ?? []
     }
@@ -112,6 +131,7 @@ final class AppDetailViewModel {
                 group.addTask { await self.loadSignals() }
                 group.addTask { await self.loadChanges() }
                 group.addTask { await self.loadPeers() }
+                group.addTask { await self.loadVaguenessScore() }
                 group.addTask { await self.loadRecommendations() }
             }
         } catch {

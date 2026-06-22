@@ -200,3 +200,33 @@ class AnalyzedAppsListSchema(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     version: str = "0.1.0"
+
+
+class FlaggedSentenceSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    text: str
+    score: float
+    is_high_stakes: bool = Field(alias="isHighStakes")
+    explanation: str | None = None
+    vague_signals: list[list[str]] | None = Field(default=None, alias="vagueSignals")
+    specificity_signals: list[str] | None = Field(default=None, alias="specificitySignals")
+
+
+class VaguenessScoreSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, serialize_by_alias=True)
+
+    overall_score: float = Field(alias="overallScore")
+    grade: str
+    grade_letter: str = Field(alias="gradeLetter")
+    modality_density: float | None = Field(default=None, alias="modalityDensity")
+    condition_density: float | None = Field(default=None, alias="conditionDensity")
+    generalization_density: float | None = Field(default=None, alias="generalizationDensity")
+    quantifier_density: float | None = Field(default=None, alias="quantifierDensity")
+    reassurance_count: int | None = Field(default=None, alias="reassuranceCount")
+    specificity_score: float | None = Field(default=None, alias="specificityScore")
+    flesch_kincaid_grade: float | None = Field(default=None, alias="fleschKincaidGrade")
+    word_count: int | None = Field(default=None, alias="wordCount")
+    sentence_count: int | None = Field(default=None, alias="sentenceCount")
+    flagged_sentences: list[FlaggedSentenceSchema] = Field(default_factory=list, alias="flaggedSentences")
+    computed_at: datetime | None = Field(default=None, alias="computedAt")

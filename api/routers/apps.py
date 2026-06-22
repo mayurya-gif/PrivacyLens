@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -15,8 +15,10 @@ from api.models.schemas import (
     PeerComparisonSchema,
     PolicyChangeSchema,
     SignalGroupSchema,
+    VaguenessScoreSchema,
 )
 from api.models.app_profile import AppProfile, NutritionLabel, PolicySignal, RiskScore, SdkMatch
+from api.models.vagueness import VaguenessScore as VaguenessScoreModel
 from api.models.expansion import RemovalProfile, UserWatchlist
 from api.models.threat_intel import AppSignal
 from api.services.analyzer import (
@@ -271,6 +273,21 @@ async def family_safety_scan(bundle_id: str, db: AsyncSession = Depends(get_db))
         for s in family_signals
         if s.fired
     ]
+
+
+@router.get("/{bundle_id}/vagueness", response_model=VaguenessScoreSchema)
+async def get_vagueness_score(bundle_id: str, db: AsyncSession = Depends(get_db)):
+    """Return the vagueness (policy clarity) score for an app."""
+    result = await db.execute(
+        select(VaguenessScoreModel)
+        .where(VaguenessScoreModel.bundle_id == bundle_id)
+        .order_by(VaguenessScoreModel.computed_at.desc())
+        .limit(1)
+    )
+    row = result.scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No vagueness score computed yet.")
+    return VaguenessScoreSchema.model_validate(row)
 
 
 @router.get("/{bundle_id}", response_model=AppProfileSchema)

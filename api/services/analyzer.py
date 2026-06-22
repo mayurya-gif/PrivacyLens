@@ -22,7 +22,7 @@ from api.services.app_signals import save_app_signals
 from api.services.appstore import fetch_app_metadata, fetch_nutrition_label
 from api.services.change_monitor import snapshot_and_diff
 from api.services.consistency import check_discrepancies, cross_reference_sdks
-from api.services.policy_analyzer import extract_policy_signals
+from api.services.policy_analyzer import explain_vague_sentences, extract_policy_signals
 from api.services.policy_fetcher import fetch_policy_text
 from api.services.push import send_push_notifications
 from api.services.signal_catalog import load_signal_catalogue
@@ -35,7 +35,9 @@ from api.services.queue import (
     redis_available,
     worker_available,
 )
-from api.services.scorer import build_score_breakdown, compute_score_from_signals
+from api.services.scorer import apply_vagueness_to_risk_score, build_score_breakdown, compute_score_from_signals
+from api.services.vagueness_persistence import save_vagueness_score
+from api.services.vagueness_scorer import score_policy
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +157,15 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
     policy_signals = await extract_policy_signals(policy_text or "")
     policy_signals["raw_policy_text"] = policy_text or ""
 
+    v_score = None
+    if policy_text and policy_text.strip():
+        v_score = await asyncio.to_thread(score_policy, policy_text)
+        v_score.flagged_sentences = await explain_vague_sentences(
+            v_score.flagged_sentences,
+            profile.app_name,
+        )
+        await save_vagueness_score(bundle_id, v_score, db)
+
     old_signals = await db.execute(
         select(PolicySignal).where(PolicySignal.bundle_id == bundle_id)
     )
@@ -210,6 +221,8 @@ async def finalize_app_analysis(bundle_id: str, db: AsyncSession) -> AppProfile:
     await save_app_signals(bundle_id, signal_results, db)
 
     score = compute_score_from_signals(signal_results, catalogue, sdk_match_dicts)
+    if v_score is not None:
+        score = apply_vagueness_to_risk_score(score, v_score)
 
     db.add(
         RiskScoreModel(

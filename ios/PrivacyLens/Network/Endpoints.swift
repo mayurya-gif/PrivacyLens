@@ -1,8 +1,7 @@
 import Foundation
 
 enum Endpoints {
-    static let baseURL = URL(string: ProcessInfo.processInfo.environment["PRIVACYLENS_API_BASE_URL"]
-        ?? "http://localhost:8000")!
+    static var baseURL: URL { APIConfig.baseURL }
 
     static func search(query: String) -> URL {
         var components = URLComponents(url: baseURL.appendingPathComponent("search"), resolvingAgainstBaseURL: true)!
@@ -51,8 +50,16 @@ enum Endpoints {
         baseURL.appendingPathComponent("apps/\(bundleId)/peers")
     }
 
+    static func vaguenessScore(bundleId: String) -> URL {
+        baseURL.appendingPathComponent("apps/\(bundleId)/vagueness")
+    }
+
     static func registerDevice() -> URL {
         baseURL.appendingPathComponent("devices/register")
+    }
+
+    static func health() -> URL {
+        baseURL.appendingPathComponent("health")
     }
 
     static func healthScore() -> URL {

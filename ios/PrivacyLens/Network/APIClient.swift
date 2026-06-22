@@ -6,6 +6,7 @@ enum APIError: Error, LocalizedError {
     case decodingError
     case analysisFailed(String)
     case timedOut
+    case serverUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +20,11 @@ enum APIError: Error, LocalizedError {
             return message
         case .timedOut:
             return "Analysis is taking longer than expected. Please try again."
+        case .serverUnavailable:
+            if APIConfig.isMisconfiguredForDevice {
+                return APIConfig.deviceSetupHint
+            }
+            return "Could not connect to the PrivacyLens API. Start it with `npm run dev:api` (simulator) or `npm run dev:api:device` (iPhone), then relaunch."
         }
     }
 }
@@ -105,6 +111,10 @@ actor APIClient {
 
     func getPeers(bundleId: String) async throws -> PeerComparison {
         try await get(url: Endpoints.appPeers(bundleId: bundleId))
+    }
+
+    func getVaguenessScore(bundleId: String) async throws -> VaguenessScore {
+        try await get(url: Endpoints.vaguenessScore(bundleId: bundleId))
     }
 
     func registerDeviceToken(_ token: String) async throws {
@@ -195,8 +205,24 @@ actor APIClient {
         try await get(url: Endpoints.removalStatus(deviceToken: deviceToken))
     }
 
+    func pingHealth() async -> Bool {
+        do {
+            struct Health: Decodable { let status: String }
+            let _: Health = try await get(url: Endpoints.health())
+            return true
+        } catch {
+            return false
+        }
+    }
+
     private func get<T: Decodable>(url: URL) async throws -> T {
-        let (data, response) = try await session.data(from: url)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(from: url)
+        } catch {
+            throw mapTransportError(error)
+        }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
         guard (200...299).contains(http.statusCode) else {
             throw parseHTTPError(statusCode: http.statusCode, data: data)
@@ -213,7 +239,13 @@ actor APIClient {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await session.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw mapTransportError(error)
+        }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
         guard (200...299).contains(http.statusCode) else {
             throw parseHTTPError(statusCode: http.statusCode, data: data)
@@ -228,7 +260,13 @@ actor APIClient {
     private func postEmpty<T: Decodable>(url: URL) async throws -> T {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        let (data, response) = try await session.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw mapTransportError(error)
+        }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
         guard (200...299).contains(http.statusCode) else {
             throw parseHTTPError(statusCode: http.statusCode, data: data)
@@ -249,5 +287,22 @@ actor APIClient {
             return .httpError(statusCode)
         }
         return .httpError(statusCode)
+    }
+
+    private func mapTransportError(_ error: Error) -> APIError {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet,
+                 .networkConnectionLost,
+                 .cannotConnectToHost,
+                 .cannotFindHost,
+                 .timedOut,
+                 .dnsLookupFailed:
+                return .serverUnavailable
+            default:
+                break
+            }
+        }
+        return .serverUnavailable
     }
 }

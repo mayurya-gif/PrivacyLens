@@ -170,6 +170,46 @@ def compute_score_from_signals(
     )
 
 
+def apply_vagueness_to_risk_score(score: RiskScore, v_score: "VaguenessScore") -> RiskScore:
+    """Replace the consistency arc with the vagueness-derived clarity score."""
+    from api.services.vagueness_scorer import VaguenessScore
+
+    assert isinstance(v_score, VaguenessScore)
+
+    score.consistency_score = round(v_score.overall_score / 100, 4)
+    overall = (
+        score.collection_score * 0.40
+        + score.sharing_score * 0.40
+        + score.consistency_score * 0.20
+    )
+    score.overall_score = round(overall, 4)
+    score.overall_grade = (
+        "A"
+        if overall >= 0.80
+        else "B"
+        if overall >= 0.65
+        else "C"
+        if overall >= 0.50
+        else "D"
+        if overall >= 0.35
+        else "F"
+    )
+    fired_keys = list(score.fired_signals or [])
+    tier_counts = {
+        "critical": score.critical_count,
+        "high": score.high_count,
+        "medium": score.medium_count,
+        "info": score.info_count,
+    }
+    score.verdict = generate_verdict(
+        score.overall_grade,
+        score.sells_data,
+        tier_counts,
+        fired_keys,
+    )
+    return score
+
+
 def build_score_breakdown(
     signals: list[SignalResult],
     signal_catalogue: dict[str, dict],

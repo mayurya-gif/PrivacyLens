@@ -14,27 +14,34 @@ struct AppDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
+        VerticalScrollContainer {
             VStack(spacing: DS.sectionSpacing) {
+                appHeaderSection
                 heroSection
+
+                if viewModel.riskScore == nil && !viewModel.isLoading {
+                    offlineSection
+                }
 
                 if let score = viewModel.riskScore, let verdict = score.verdict, !verdict.isEmpty {
                     VerdictBanner(verdict: verdict, grade: score.overallGrade)
                 }
 
-                if viewModel.signalGroup?.hasCritical == true {
-                    CriticalAlertStrip(signals: viewModel.signalGroup!.critical)
+                if let group = viewModel.signalGroup, group.hasCritical {
+                    CriticalAlertStrip(signals: group.critical)
                 }
 
                 if !viewModel.criticalFlags.isEmpty {
                     DiscrepancyBanner(flags: viewModel.criticalFlags)
                 }
 
-                if let error = viewModel.errorMessage {
+                if let error = viewModel.errorMessage, viewModel.riskScore != nil {
                     ErrorBanner(message: error)
                 }
 
-                ScoreHistoryChartView(history: viewModel.scoreHistory)
+                if viewModel.scoreHistory.count >= 2 {
+                    ScoreHistoryChartView(history: viewModel.scoreHistory)
+                }
 
                 arcBreakdownSection
 
@@ -71,29 +78,25 @@ struct AppDetailView: View {
 
                 ChangeTimelineView(changes: viewModel.policyChanges)
 
-                CardSection(title: "Your legal rights") {
-                    Button {
-                        showRightsSheet = true
-                    } label: {
-                        Label("Create GDPR / CCPA request letter", systemImage: "doc.text.fill")
-                            .font(DS.bodyFont.weight(.medium))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(DS.cardPadding)
+                if let vagueness = viewModel.vaguenessScore {
+                    VaguenessScoreView(score: vagueness)
                 }
+
+                legalRightsSection
 
                 dataTypesSection
 
                 disclaimer
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.vertical, DS.sectionSpacing)
         }
-        .background(Color(.systemGroupedBackground))
+        .ignoresSafeArea(.keyboard)
         .navigationTitle(app.appName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if viewModel.riskScore != nil {
-                ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
+                if viewModel.riskScore != nil {
                     Button {
                         Task { await viewModel.reanalyze() }
                     } label: {
@@ -104,6 +107,17 @@ struct AppDetailView: View {
                         }
                     }
                     .disabled(viewModel.isReanalyzing)
+                } else {
+                    Button {
+                        Task { await viewModel.load() }
+                    } label: {
+                        if viewModel.isLoading {
+                            ProgressView()
+                        } else {
+                            Label("Retry", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(viewModel.isLoading)
                 }
             }
         }
@@ -124,33 +138,10 @@ struct AppDetailView: View {
         }
     }
 
-    private var kpiInsights: [KpiKind: KpiInsight] {
-        guard let score = viewModel.riskScore else { return [:] }
-        return KpiInsightBuilder.build(
-            score: score,
-            policySignals: viewModel.policySignals,
-            sdkMatches: viewModel.sdkMatches,
-            analyticsSdks: viewModel.analyticsSdks,
-            discrepancies: viewModel.discrepancies,
-            dataTypes: viewModel.dataTypes,
-            scoreBreakdown: viewModel.scoreBreakdown
-        )
-    }
-
-    private var heroSection: some View {
-        VStack(spacing: 20) {
-            if let score = viewModel.riskScore {
-                GradeRingView(score: score, size: 200)
-                    .padding(.top, 8)
-            } else if viewModel.isLoading {
-                ProgressView().padding(60)
-            }
-        }
-    }
-
+    @ViewBuilder
     private var arcBreakdownSection: some View {
-        CardSection(title: "What this score means") {
-            if let score = viewModel.riskScore {
+        if let score = viewModel.riskScore {
+            CardSection(title: "What this score means") {
                 ArcRow(
                     label: "Data collected",
                     value: score.collectionScore,
@@ -198,18 +189,125 @@ struct AppDetailView: View {
         }
     }
 
+    private var legalRightsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("YOUR LEGAL RIGHTS")
+                .font(DS.captionFont)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, DS.pagePadding)
+
+            Button {
+                showRightsSheet = true
+            } label: {
+                Label("Create GDPR / CCPA request letter", systemImage: "doc.text.fill")
+                    .font(DS.bodyFont.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .padding(DS.cardPadding)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
+            .padding(.horizontal, DS.pagePadding)
+        }
+    }
+
     private var dataTypesSection: some View {
         CardSection(title: "Data types collected") {
             if viewModel.dataTypes.isEmpty {
                 Text("No data types disclosed on App Store label.")
-                    .font(DS.bodyFont).foregroundStyle(.secondary).padding()
+                    .font(DS.bodyFont)
+                    .foregroundStyle(.secondary)
+                    .padding()
             } else {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    ForEach(viewModel.dataTypes) { dataType in
-                        DataTypeChip(dataType: dataType)
+                let columns = viewModel.dataTypes.chunked(into: 2)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(columns.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: 12) {
+                            ForEach(row) { dataType in
+                                DataTypeChip(dataType: dataType)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if row.count == 1 {
+                                Spacer(minLength: 0)
+                            }
+                        }
                     }
                 }
                 .padding(DS.cardPadding)
+            }
+        }
+    }
+
+    private var kpiInsights: [KpiKind: KpiInsight] {
+        guard let score = viewModel.riskScore else { return [:] }
+        return KpiInsightBuilder.build(
+            score: score,
+            policySignals: viewModel.policySignals,
+            sdkMatches: viewModel.sdkMatches,
+            analyticsSdks: viewModel.analyticsSdks,
+            discrepancies: viewModel.discrepancies,
+            dataTypes: viewModel.dataTypes,
+            scoreBreakdown: viewModel.scoreBreakdown
+        )
+    }
+
+    private var appHeaderSection: some View {
+        HStack(spacing: 14) {
+            AsyncImage(url: URL(string: app.iconUrl ?? "")) { image in
+                image.resizable().aspectRatio(contentMode: .fill)
+            } placeholder: {
+                RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemFill))
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(app.appName)
+                    .font(DS.titleFont)
+                if let developer = app.developerName {
+                    Text(developer)
+                        .font(DS.captionFont)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, DS.pagePadding)
+    }
+
+    private var offlineSection: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 40))
+                .foregroundStyle(.secondary)
+            Text("Analysis unavailable")
+                .font(DS.titleFont)
+            Text(viewModel.errorMessage ?? "Could not load privacy data.")
+                .font(DS.bodyFont)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Retry") {
+                Task { await viewModel.load() }
+            }
+            .buttonStyle(.borderedProminent)
+
+            Text("Start the backend in Terminal: npm run dev:ios")
+                .font(DS.captionFont)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, DS.pagePadding)
+        .padding(.vertical, 24)
+    }
+
+    private var heroSection: some View {
+        VStack(spacing: 20) {
+            if let score = viewModel.riskScore {
+                GradeRingView(score: score, size: 200)
+                    .padding(.top, 8)
+            } else if viewModel.isLoading {
+                ProgressView("Analyzing privacy profile…")
+                    .padding(60)
             }
         }
     }
@@ -533,5 +631,19 @@ struct ErrorBanner: View {
             .background(Color(.tertiarySystemFill))
             .clipShape(RoundedRectangle(cornerRadius: DS.cardRadius))
             .padding(.horizontal, DS.pagePadding)
+    }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0, !isEmpty else { return isEmpty ? [] : [self] }
+        var result: [[Element]] = []
+        var index = startIndex
+        while index < endIndex {
+            let end = self.index(index, offsetBy: size, limitedBy: endIndex) ?? endIndex
+            result.append(Array(self[index..<end]))
+            index = end
+        }
+        return result
     }
 }

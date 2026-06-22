@@ -137,3 +137,55 @@ def _heuristic_extract(policy_text: str) -> dict:
     signals["red_flags"] = red_flags[:5]
 
     return signals
+
+
+async def explain_vague_sentences(
+    flagged_sentences: list[dict],
+    app_name: str,
+) -> list[dict]:
+    """
+    Use Claude to generate plain-English explanations for the
+    5 most vague sentences in a privacy policy.
+    """
+    if not flagged_sentences:
+        return []
+
+    if not settings.anthropic_api_key or settings.anthropic_api_key.startswith("sk-ant-your"):
+        return flagged_sentences
+
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    results: list[dict] = []
+
+    for item in flagged_sentences[:5]:
+        prompt = f"""You are explaining a privacy policy sentence to a
+non-technical smartphone user in plain English.
+
+App name: {app_name}
+Privacy policy sentence: "{item['text']}"
+Clarity score: {item['score']}/100 (0 = maximally vague, 100 = crystal clear)
+High-stakes (about data sharing): {item['is_high_stakes']}
+
+In exactly ONE sentence (max 25 words), explain what is unclear or
+concerning about this sentence. Be specific about what information
+is missing. Do not use legal jargon. Do not start with "This sentence".
+
+Examples of good explanations:
+- "It's unclear which companies receive your data or why."
+- "No time limit is given for how long they keep your information."
+- "The phrase 'as appropriate' lets them share your data with anyone."
+"""
+        try:
+            message = await asyncio.to_thread(
+                client.messages.create,
+                model="claude-sonnet-4-6",
+                max_tokens=80,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            explanation = message.content[0].text.strip()
+        except (anthropic.APIError, IndexError, asyncio.TimeoutError) as exc:
+            logger.warning("Vagueness explanation failed: %s", exc)
+            explanation = None
+
+        results.append({**item, "explanation": explanation})
+
+    return results
