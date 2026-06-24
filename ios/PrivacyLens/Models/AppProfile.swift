@@ -13,9 +13,19 @@ struct AppProfile: Codable, Identifiable, Hashable {
     let riskScore: RiskScore?
     let policySignals: PolicySignals?
     let sdkMatches: [SdkMatch]?
+    let analyticsSdks: [SdkMatch]?
     let discrepancies: [Discrepancy]?
     let dataTypes: [DataTypeItem]?
+    let scoreBreakdown: ScoreBreakdown?
     let analysisStatus: String?
+    let jobId: String?
+}
+
+struct AnalysisStatus: Codable {
+    let bundleId: String
+    let jobId: String?
+    let status: String
+    let error: String?
 }
 
 struct AppSearchResult: Codable, Identifiable, Hashable {
@@ -35,6 +45,49 @@ struct RiskScore: Codable, Hashable {
     let consistencyScore: Double
     let highRiskSdks: Int
     let sellsData: Bool
+    let verdict: String?
+    let criticalCount: Int?
+    let highCount: Int?
+    let mediumCount: Int?
+    let infoCount: Int?
+    let firedSignals: [String]?
+    let modelVersion: String?
+    let computedGrade: String?
+    let overrideReason: String?
+    let computedAt: String?
+}
+
+extension RiskScore {
+    var wasOverridden: Bool {
+        computedGrade != nil && computedGrade != overallGrade
+    }
+
+    var overrideDescription: String? {
+        guard wasOverridden, let reason = overrideReason else { return nil }
+        return reason.components(separatedBy: ".").first?
+            .trimmingCharacters(in: .whitespaces)
+    }
+}
+
+struct ScoreBreakdownLine: Codable, Hashable, Identifiable {
+    var id: String { label }
+    let label: String
+    let points: Double
+}
+
+struct KpiScoreBreakdown: Codable, Hashable {
+    let riskPoints: Double
+    let maxRiskPoints: Double
+    let score: Double
+    let scorePercent: Int
+    let formula: String
+    let lines: [ScoreBreakdownLine]
+}
+
+struct ScoreBreakdown: Codable, Hashable {
+    let collection: KpiScoreBreakdown
+    let sharing: KpiScoreBreakdown
+    let transparency: KpiScoreBreakdown
 }
 
 struct PolicySignals: Codable, Hashable {

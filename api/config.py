@@ -8,6 +8,11 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379"
     anthropic_api_key: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    environment: str = "development"
+    app_version: str = "0.1.0"
+    rate_limit_default: str = "120/minute"
+    rate_limit_analyze: str = "10/minute"
+    rate_limit_search: str = "30/minute"
 
     @property
     def cors_origin_list(self) -> list[str]:

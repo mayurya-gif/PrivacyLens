@@ -8,6 +8,8 @@ dist/
 build/
 .pytest_cache/
 .mypy_cache/
+.api.pid
+.worker.pid
 pgdata/
 web/node_modules/
 web/.next/

@@ -2,14 +2,26 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { GradeRing } from "@/components/GradeRing";
-import { ArcCard } from "@/components/ArcCard";
-import { TrackerTable } from "@/components/TrackerTable";
-import { PolicyFlags } from "@/components/PolicyFlags";
-import { AnalyzeButton } from "@/components/SearchBar";
+import { ScoreBreakdown } from "@/components/ScoreBreakdown";
+import { ScoreMethodologySection } from "@/components/ScoreMethodologySection";
+import { AnalyzeButton, ReanalyzeButton } from "@/components/AnalyzeActionButton";
+import { AnalysisPending } from "@/components/AnalysisPending";
+import { VerdictBanner } from "@/components/VerdictBanner";
+import { CriticalAlertStrip } from "@/components/CriticalAlertStrip";
+import { SignalTierView } from "@/components/SignalTierView";
+import { ChangeTimelineView } from "@/components/ChangeTimelineView";
+import { PeerComparisonView } from "@/components/PeerComparisonView";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { analyzeApp, getAppProfile } from "@/lib/api";
-import { verdictText } from "@/lib/utils";
+import { ScoreHistoryChart } from "@/components/ScoreHistoryChart";
+import {
+  getAppSignals,
+  getPeerComparison,
+  getPolicyChanges,
+  getScoreHistory,
+} from "@/lib/api";
+import { resolveAppProfile } from "@/lib/resolve-app-profile";
+import { displayVerdict } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ bundleId: string }>;
@@ -17,43 +29,71 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps) {
   const { bundleId } = await params;
-  try {
-    const profile = await getAppProfile(bundleId);
-    const grade = profile.riskScore?.overallGrade ?? "?";
-    return {
-      title: `${profile.appName} — Grade ${grade} | PrivacyLens`,
-      description: verdictText(grade),
-    };
-  } catch {
+  const decodedId = decodeURIComponent(bundleId);
+  const profile = await resolveAppProfile(decodedId);
+  if (!profile) {
     return { title: "App not found | PrivacyLens" };
   }
+  const grade = profile.riskScore?.overallGrade ?? "?";
+  return {
+    title: `${profile.appName} — Grade ${grade} | PrivacyLens`,
+    description: displayVerdict(profile.riskScore) || `Privacy grade ${grade}`,
+  };
 }
 
 export default async function AppDetailPage({ params }: PageProps) {
   const { bundleId } = await params;
   const decodedId = decodeURIComponent(bundleId);
 
-  let profile;
-  try {
-    profile = await getAppProfile(decodedId);
-  } catch {
+  const profile = await resolveAppProfile(decodedId);
+  if (!profile) {
     notFound();
   }
 
-  // Auto-analyze if not yet scored
-  if (!profile.riskScore && profile.analysisStatus !== "complete") {
+  const score = profile.riskScore;
+  const isAnalyzing =
+    !score &&
+    (profile.analysisStatus === "pending" ||
+      profile.analysisStatus === "started" ||
+      profile.analysisStatus === "processing" ||
+      profile.analysisStatus === "queued");
+
+  const needsBackend =
+    profile.analysisStatus === "not_started" && !score;
+
+  let scoreHistory: Awaited<ReturnType<typeof getScoreHistory>> = [];
+  let signalGroup: Awaited<ReturnType<typeof getAppSignals>> | null = null;
+  let policyChanges: Awaited<ReturnType<typeof getPolicyChanges>> = [];
+  let peerComparison: Awaited<ReturnType<typeof getPeerComparison>> = null;
+
+  if (score) {
     try {
-      profile = await analyzeApp(decodedId);
+      scoreHistory = await getScoreHistory(decodedId);
     } catch {
-      // Show partial profile
+      // History is optional
+    }
+    try {
+      [signalGroup, policyChanges, peerComparison] = await Promise.all([
+        getAppSignals(decodedId),
+        getPolicyChanges(decodedId),
+        getPeerComparison(decodedId),
+      ]);
+    } catch {
+      // PrivacyLens endpoints optional when backend is partially available
     }
   }
 
-  const score = profile.riskScore;
+  const verdict = displayVerdict(score);
+  const hasSignals =
+    signalGroup &&
+    signalGroup.critical.length +
+      signalGroup.high.length +
+      signalGroup.medium.length +
+      signalGroup.info.length >
+      0;
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
-      {/* Hero */}
       <section className="mb-12 flex flex-col items-center gap-8 sm:flex-row sm:items-start">
         {profile.iconUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -82,43 +122,31 @@ export default async function AppDetailPage({ params }: PageProps) {
                 App Store <ExternalLink className="h-3 w-3" />
               </a>
             )}
-            {!score && <AnalyzeButton bundleId={decodedId} />}
+            {!score && !isAnalyzing && <AnalyzeButton bundleId={decodedId} />}
+            {score && !isAnalyzing && <ReanalyzeButton bundleId={decodedId} />}
           </div>
         </div>
         {score && <GradeRing score={score} size={120} className="sm:ml-auto" />}
       </section>
 
-      {score ? (
+      {isAnalyzing ? (
+        <AnalysisPending bundleId={decodedId} initialProfile={profile} />
+      ) : score ? (
         <>
-          <p className="mb-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
-            {verdictText(score.overallGrade)}
-          </p>
+          {verdict && <VerdictBanner verdict={verdict} grade={score.overallGrade} />}
 
-          {/* Arc breakdown */}
-          <section className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <ArcCard
-              label="Data collected"
-              score={score.collectionScore}
-              color="red"
-            />
-            <ArcCard
-              label="Shared with others"
-              score={score.sharingScore}
-              color="amber"
-            />
-            <ArcCard
-              label="Policy transparency"
-              score={score.consistencyScore}
-              color="green"
-            />
-          </section>
+          {signalGroup && signalGroup.critical.length > 0 && (
+            <CriticalAlertStrip signals={signalGroup.critical} />
+          )}
+
+          <ScoreBreakdown profile={profile} />
+          <ScoreMethodologySection profile={profile} />
 
           <div className="space-y-8">
-            <TrackerTable sdks={profile.sdkMatches} />
-            <PolicyFlags
-              signals={profile.policySignals}
-              discrepancies={profile.discrepancies}
-            />
+            <ScoreHistoryChart history={scoreHistory} />
+            {hasSignals && signalGroup && <SignalTierView group={signalGroup} />}
+            {peerComparison && <PeerComparisonView peer={peerComparison} />}
+            <ChangeTimelineView changes={policyChanges} />
 
             {profile.dataTypes.length > 0 && (
               <Card>
@@ -142,7 +170,9 @@ export default async function AppDetailPage({ params }: PageProps) {
       ) : (
         <div className="rounded-2xl bg-zinc-50 p-8 text-center dark:bg-zinc-900/50">
           <p className="text-zinc-600 dark:text-zinc-400">
-            This app hasn&apos;t been analyzed yet.
+            {needsBackend
+              ? "App Store metadata loaded. Start the PrivacyLens backend to run a full privacy analysis."
+              : "This app hasn't been analyzed yet."}
           </p>
           <div className="mt-4">
             <AnalyzeButton bundleId={decodedId} />

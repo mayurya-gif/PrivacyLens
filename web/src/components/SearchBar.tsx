@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { getClientApiUrl } from "@/lib/api";
+import { AnalyzeButton } from "@/components/AnalyzeActionButton";
+import { searchApps } from "@/lib/api";
 import type { SearchResult } from "@/lib/types";
 
 interface SearchBarProps {
@@ -26,25 +26,27 @@ export function SearchBar({
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSearch(value: string) {
     setQuery(value);
     if (value.length < 2) {
       setResults([]);
       setOpen(false);
+      setError(null);
       return;
     }
 
     setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(
-        `${getClientApiUrl()}/search?q=${encodeURIComponent(value)}`
-      );
-      if (res.ok) {
-        const data = (await res.json()) as SearchResult[];
-        setResults(data);
-        setOpen(data.length > 0);
-      }
+      const data = await searchApps(value);
+      setResults(data);
+      setOpen(data.length > 0);
+    } catch (err) {
+      setResults([]);
+      setOpen(false);
+      setError(err instanceof Error ? err.message : "Search failed.");
     } finally {
       setLoading(false);
     }
@@ -53,6 +55,7 @@ export function SearchBar({
   function handleSelect(result: SearchResult) {
     setOpen(false);
     setQuery(result.appName);
+    setError(null);
     if (onSelect) {
       onSelect(result);
     } else if (autoNavigate) {
@@ -75,6 +78,12 @@ export function SearchBar({
           <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-400" />
         )}
       </div>
+
+      {error && (
+        <p className="mt-2 text-left text-xs text-red-500" role="alert">
+          {error}
+        </p>
+      )}
 
       {open && results.length > 0 && (
         <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
@@ -102,30 +111,5 @@ export function SearchBar({
         </div>
       )}
     </div>
-  );
-}
-
-export function AnalyzeButton({ bundleId }: { bundleId: string }) {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-
-  async function handleAnalyze() {
-    setLoading(true);
-    try {
-      await fetch(`${getClientApiUrl()}/apps/analyze`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bundleId }),
-      });
-      router.refresh();
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Button onClick={handleAnalyze} disabled={loading} variant="outline">
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Analyze now"}
-    </Button>
   );
 }

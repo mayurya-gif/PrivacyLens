@@ -34,3 +34,9 @@ export function verdictText(grade: string): string {
       return "Serious privacy risks. This app sells your data or has major policy inconsistencies.";
   }
 }
+
+export function displayVerdict(score?: { overallGrade: string; verdict?: string }): string {
+  if (score?.verdict) return score.verdict;
+  if (score?.overallGrade) return verdictText(score.overallGrade);
+  return "";
+}

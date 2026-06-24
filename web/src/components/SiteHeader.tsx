@@ -9,8 +9,17 @@ export function SiteHeader() {
           <Shield className="h-5 w-5 text-[#34C759]" />
           PrivacyLens
         </Link>
-        <nav className="flex items-center gap-6 text-sm">
-          <Link href="/compare" className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50">
+        <nav className="hidden items-center gap-5 text-sm sm:flex">
+          <Link
+            href="/history"
+            className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+          >
+            History
+          </Link>
+          <Link
+            href="/compare"
+            className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+          >
             Compare
           </Link>
         </nav>

@@ -5,47 +5,113 @@ struct AppListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \WatchedApp.addedAt, order: .reverse) private var watchedApps: [WatchedApp]
     @State private var viewModel = AppListViewModel()
+    @State private var store = StoreKitManager.shared
+    @State private var showSearch = false
+    @State private var showPaywall = false
+    @State private var paywallReason = ""
+    @State private var navigationPath = NavigationPath()
+    @State private var profileToOpenAfterSearch: AppProfile?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if watchedApps.isEmpty {
-                    emptyState
-                } else if viewModel.isLoading && viewModel.apps.isEmpty {
-                    ProgressView()
-                } else {
-                    appList
-                }
-            }
-            .navigationTitle("PrivacyLens")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(destination: SearchView()) {
-                        Image(systemName: "plus")
-                            .fontWeight(.semibold)
+        NavigationStack(path: $navigationPath) {
+            rootContent
+                .navigationTitle("PrivacyLens")
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            openSearch()
+                        } label: {
+                            Image(systemName: "plus")
+                                .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel("Search apps")
                     }
                 }
-            }
-            .task(id: watchedApps.map(\.bundleId)) {
-                await viewModel.loadProfiles(for: watchedApps)
-            }
-            .refreshable {
-                await viewModel.loadProfiles(for: watchedApps)
+                .sheet(isPresented: $showSearch, onDismiss: openPendingProfileIfNeeded) {
+                    NavigationStack {
+                        SearchView { profile in
+                            profileToOpenAfterSearch = profile
+                            showSearch = false
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel") { showSearch = false }
+                            }
+                        }
+                    }
+                }
+                .sheet(isPresented: $showPaywall) {
+                    PaywallView(reason: paywallReason)
+                }
+                .task(id: watchedApps.map(\.bundleId)) {
+                    await viewModel.loadProfiles(for: watchedApps, modelContext: modelContext, isPremium: store.isPremium)
+                }
+                .navigationDestination(for: AppProfile.self) { app in
+                    AppDetailView(app: app)
+                }
+        }
+        .overlay(alignment: .top) {
+            if let error = viewModel.errorMessage, navigationPath.isEmpty {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, DS.pagePadding)
+                    .padding(.top, 4)
+                    .allowsHitTesting(false)
             }
         }
     }
 
+    @ViewBuilder
+    private var rootContent: some View {
+        if watchedApps.isEmpty {
+            emptyState
+        } else if viewModel.isLoading && viewModel.apps.isEmpty {
+            ProgressView()
+        } else {
+            appList
+        }
+    }
+
+    private func openPendingProfileIfNeeded() {
+        guard let profile = profileToOpenAfterSearch else { return }
+        profileToOpenAfterSearch = nil
+        navigationPath.append(profile)
+    }
+
     private var appList: some View {
         ScrollView {
-            LazyVStack(spacing: DS.cardSpacing) {
+            VStack(spacing: DS.cardSpacing) {
+                if let exposure = viewModel.dataExposure {
+                    DataExposureCard(exposure: exposure)
+                }
+
+                if let progress = viewModel.privacyProgress {
+                    PrivacyProgressCard(progress: progress)
+                }
+
                 if !viewModel.apps.isEmpty {
                     SummaryBannerView(apps: viewModel.apps)
                         .padding(.horizontal, DS.pagePadding)
                 }
 
-                ForEach(viewModel.apps) { app in
-                    NavigationLink(destination: AppDetailView(app: app)) {
+                if let health = viewModel.healthScore {
+                    HealthScoreCard(health: health, isBlurred: !store.isPremium)
+                        .onTapGesture {
+                            if !store.isPremium {
+                                paywallReason = "Upgrade to PrivacyLens Pro for your full privacy health score."
+                                showPaywall = true
+                            }
+                        }
+                }
+
+                ForEach(viewModel.appsSortedBySeverity) { app in
+                    NavigationLink(value: app) {
                         AppRowCard(app: app)
                     }
                     .buttonStyle(.plain)
@@ -54,6 +120,9 @@ struct AppListView: View {
             .padding(.vertical, DS.cardSpacing)
         }
         .background(Color(.systemGroupedBackground))
+        .refreshable {
+            await viewModel.loadProfiles(for: watchedApps, modelContext: modelContext, isPremium: store.isPremium)
+        }
     }
 
     private var emptyState: some View {
@@ -63,14 +132,32 @@ struct AppListView: View {
                 .foregroundStyle(.secondary)
             Text("No apps analysed yet")
                 .font(DS.heroFont)
-            Text("Tap + to search any App Store app and see its privacy score.")
+            Text("Search any app to see our privacy assessment.")
                 .font(DS.bodyFont)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
+            Button("Search Apps") {
+                openSearch()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color(hex: "#007AFF"))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .background(Color(.systemGroupedBackground))
+    }
+
+    private func openSearch() {
+        if UsageTracker.shared.canAddToWatchlist(
+            currentCount: watchedApps.count,
+            isPremium: store.isPremium
+        ) {
+            showSearch = true
+        } else {
+            paywallReason =
+                "Free plan supports up to \(FreemiumConfig.freeWatchlistLimit) watched apps."
+            showPaywall = true
+        }
     }
 }
 
