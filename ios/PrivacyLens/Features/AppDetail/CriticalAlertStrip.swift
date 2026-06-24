@@ -17,7 +17,7 @@ struct CriticalAlertStrip: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 14))
                     .foregroundStyle(.white)
-                Text("Critical privacy violations")
+                Text("Critical privacy concerns")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()

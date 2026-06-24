@@ -55,10 +55,11 @@ struct ScoreBreakdownPanelView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Link("Methodology ↗",
-                         destination: URL(string: "https://privacylens.app/methodology")!)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: "#007AFF"))
+                    NavigationLink {
+                        MethodologyCentreView()
+                    } label: {
+                        MethodologyLinkLabel(text: "Methodology ↗")
+                    }
                 }
                 .padding(DS.cardPadding)
                 .padding(.bottom, 4)

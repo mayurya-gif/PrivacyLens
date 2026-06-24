@@ -2,9 +2,16 @@ import SwiftUI
 import SwiftData
 import UserNotifications
 
+extension Notification.Name {
+    static let openAppDetail = Notification.Name("privacylens.openAppDetail")
+    static let openBreachMonitor = Notification.Name("privacylens.openBreachMonitor")
+    static let openWeeklyDigest = Notification.Name("privacylens.openWeeklyDigest")
+}
+
 @main
 struct PrivacyLensApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @AppStorage("privacylens.onboardingComplete") private var onboardingComplete = false
 
     init() {
         migrateLegacyUserDefaultsKeys()
@@ -12,8 +19,12 @@ struct PrivacyLensApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainTabView()
-                .environment(AppEnvironment())
+            if onboardingComplete {
+                MainTabView()
+                    .environment(AppEnvironment())
+            } else {
+                OnboardingView()
+            }
         }
         .modelContainer(AppModelContainer.shared)
     }
@@ -59,5 +70,36 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Task {
             try? await APIClient.shared.registerDeviceToken(tokenString)
         }
+    }
+
+    func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        willPresent _: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+        if let type = userInfo["type"] as? String {
+            switch type {
+            case "grade_change":
+                if let bundleId = userInfo["bundle_id"] as? String {
+                    NotificationCenter.default.post(name: .openAppDetail, object: bundleId)
+                }
+            case "breach_alert":
+                NotificationCenter.default.post(name: .openBreachMonitor, object: nil)
+            case "weekly_digest":
+                NotificationCenter.default.post(name: .openWeeklyDigest, object: userInfo)
+            default:
+                break
+            }
+        }
+        completionHandler()
     }
 }

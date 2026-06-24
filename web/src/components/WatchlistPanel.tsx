@@ -129,9 +129,11 @@ export function WatchlistPanel() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Watchlist</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Know your exposure. Take control.
+          </h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Apps you&apos;re actively monitoring
+            PrivacyLens reads what apps publicly disclose — then shows you what it means and what to do.
           </p>
         </div>
         <Button size="sm" onClick={() => setShowAdd((v) => !v)}>
@@ -186,7 +188,7 @@ export function WatchlistPanel() {
           <Shield className="mx-auto h-14 w-14 text-zinc-300" />
           <p className="mt-4 text-lg font-semibold">No apps on your watchlist</p>
           <p className="mt-2 text-sm text-zinc-500">
-            Tap Add to search any App Store app and track its privacy grade.
+            Tap Add to search any App Store app and see our privacy assessment.
           </p>
           <Button className="mt-6" onClick={() => setShowAdd(true)}>
             <Plus className="mr-1 h-4 w-4" />

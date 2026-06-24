@@ -44,3 +44,6 @@ targets:
         - variable: PRIVACYLENS_API_BASE_URL
           value: http://localhost:8000
           isEnabled: true
+        - variable: PRIVACYLENS_WEB_BASE_URL
+          value: http://localhost:3000
+          isEnabled: true

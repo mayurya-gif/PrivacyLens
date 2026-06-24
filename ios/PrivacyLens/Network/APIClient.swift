@@ -223,6 +223,45 @@ actor APIClient {
         try await get(url: Endpoints.removalStatus(deviceToken: deviceToken))
     }
 
+    func quantifyExposure(bundleIds: [String]) async throws -> DataExposure {
+        try await post(url: Endpoints.quantifyExposure(), body: bundleIds)
+    }
+
+    func getProgressSummary(deviceToken: String) async throws -> PrivacyProgress {
+        try await get(url: Endpoints.progressSummary(deviceToken: deviceToken))
+    }
+
+    func recordAction(
+        deviceToken: String,
+        actionType: String,
+        bundleId: String? = nil,
+        description: String? = nil
+    ) async throws {
+        struct Body: Encodable {
+            let device_token: String
+            let action_type: String
+            let bundle_id: String
+            let description: String
+        }
+        struct Empty: Decodable {}
+        let _: Empty = try await post(
+            url: Endpoints.recordAction(),
+            body: Body(
+                device_token: deviceToken,
+                action_type: actionType,
+                bundle_id: bundleId ?? "",
+                description: description ?? ""
+            )
+        )
+    }
+
+    func getWatchedBundleIds() async throws -> [String] {
+        struct WatchlistResponse: Decodable { let bundleIds: [String] }
+        let token = DeviceTokenStore.shared.token
+        let resp: WatchlistResponse = try await get(url: Endpoints.watchlistIds(deviceToken: token))
+        return resp.bundleIds
+    }
+
     func pingHealth() async -> Bool {
         do {
             struct Health: Decodable { let status: String }

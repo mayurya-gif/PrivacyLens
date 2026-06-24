@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
 struct DeveloperAPISettingsView: View {
     @State private var apiURL = APIConfig.savedOverride ?? ""
+    @State private var webURL = WebConfig.savedOverride ?? ""
     @State private var statusMessage: String?
     @State private var isTesting = false
 
@@ -21,8 +22,21 @@ struct DeveloperAPISettingsView: View {
             }
 
             Section {
+                TextField("http://192.168.1.42:3000", text: $webURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .font(DS.monoFont)
+            } header: {
+                Text("Web dashboard URL")
+            } footer: {
+                Text("Methodology and transparency pages. Defaults to the same host as the API on port 3000.")
+            }
+
+            Section {
                 Button("Save") {
                     APIConfig.saveBaseURL(apiURL)
+                    WebConfig.saveBaseURL(webURL)
                     statusMessage = "Saved. Return to Watchlist and pull to refresh."
                 }
 
@@ -41,9 +55,16 @@ struct DeveloperAPISettingsView: View {
             }
 
             Section("Current") {
-                Text(APIConfig.baseURL.absoluteString)
-                    .font(DS.monoFont)
-                    .textSelection(.enabled)
+                LabeledContent("API") {
+                    Text(APIConfig.baseURL.absoluteString)
+                        .font(DS.monoFont)
+                        .textSelection(.enabled)
+                }
+                LabeledContent("Web") {
+                    Text(WebConfig.baseURL.absoluteString)
+                        .font(DS.monoFont)
+                        .textSelection(.enabled)
+                }
             }
 
             if let statusMessage {

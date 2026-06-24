@@ -123,4 +123,30 @@ enum Endpoints {
         components.queryItems = [URLQueryItem(name: "deviceToken", value: deviceToken)]
         return components.url!
     }
+
+    static func quantifyExposure() -> URL {
+        baseURL.appendingPathComponent("exposure/quantify")
+    }
+
+    static func progressSummary(deviceToken: String) -> URL {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("progress/summary"),
+            resolvingAgainstBaseURL: true
+        )!
+        components.queryItems = [URLQueryItem(name: "device_token", value: deviceToken)]
+        return components.url!
+    }
+
+    static func recordAction() -> URL {
+        baseURL.appendingPathComponent("progress/record-action")
+    }
+
+    static func watchlistIds(deviceToken: String) -> URL {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("watchlist/ids"),
+            resolvingAgainstBaseURL: true
+        )!
+        components.queryItems = [URLQueryItem(name: "device_token", value: deviceToken)]
+        return components.url!
+    }
 }

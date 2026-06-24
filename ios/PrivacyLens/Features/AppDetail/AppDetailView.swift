@@ -339,14 +339,13 @@ struct AppDetailView: View {
                 GradeRingView(score: score, size: 200)
                     .padding(.top, 8)
 
-                Link(destination: URL(string: "https://privacylens.app/methodology")!) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "questionmark.circle")
-                            .font(.system(size: 11))
-                        Text("How is this grade calculated?")
-                            .font(.system(size: 11))
-                    }
-                    .foregroundStyle(Color(hex: "#007AFF"))
+                NavigationLink {
+                    MethodologyCentreView()
+                } label: {
+                    MethodologyLinkLabel(
+                        text: "How is this grade calculated?",
+                        showChevron: true
+                    )
                 }
                 .padding(.top, 4)
 
@@ -363,7 +362,7 @@ struct AppDetailView: View {
     }
 
     private var disclaimer: some View {
-        Text("Based on publicly declared information. Actual data practices may differ.")
+        Text("Grades represent PrivacyLens's independent assessment of publicly available disclosures. They are not legal findings or security certifications.")
             .font(DS.captionFont)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

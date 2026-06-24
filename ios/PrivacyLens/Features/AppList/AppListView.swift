@@ -87,6 +87,14 @@ struct AppListView: View {
     private var appList: some View {
         ScrollView {
             VStack(spacing: DS.cardSpacing) {
+                if let exposure = viewModel.dataExposure {
+                    DataExposureCard(exposure: exposure)
+                }
+
+                if let progress = viewModel.privacyProgress {
+                    PrivacyProgressCard(progress: progress)
+                }
+
                 if !viewModel.apps.isEmpty {
                     SummaryBannerView(apps: viewModel.apps)
                         .padding(.horizontal, DS.pagePadding)
@@ -124,7 +132,7 @@ struct AppListView: View {
                 .foregroundStyle(.secondary)
             Text("No apps analysed yet")
                 .font(DS.heroFont)
-            Text("Search any App Store app to see its privacy score.")
+            Text("Search any app to see our privacy assessment.")
                 .font(DS.bodyFont)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

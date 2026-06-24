@@ -6,6 +6,8 @@ import SwiftData
 final class AppListViewModel {
     var apps: [AppProfile] = []
     var healthScore: HealthScore?
+    var dataExposure: DataExposure?
+    var privacyProgress: PrivacyProgress?
     var isLoading = false
     var errorMessage: String?
 
@@ -47,7 +49,11 @@ final class AppListViewModel {
         if sawConnectionError {
             errorMessage = APIError.serverUnavailable.errorDescription
         }
-        await loadHealthScore()
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadHealthScore() }
+            group.addTask { await self.loadExposure() }
+            group.addTask { await self.loadProgress() }
+        }
     }
 
     private func stubProfile(for item: WatchedApp) -> AppProfile {
@@ -79,6 +85,21 @@ final class AppListViewModel {
             return
         }
         healthScore = try? await APIClient.shared.getHealthScore(bundleIds: bundleIds)
+    }
+
+    private func loadExposure() async {
+        let ids = apps.map(\.bundleId)
+        guard !ids.isEmpty else {
+            dataExposure = nil
+            return
+        }
+        dataExposure = try? await APIClient.shared.quantifyExposure(bundleIds: ids)
+    }
+
+    private func loadProgress() async {
+        let token = DeviceTokenStore.shared.token
+        guard !token.isEmpty else { return }
+        privacyProgress = try? await APIClient.shared.getProgressSummary(deviceToken: token)
     }
 
     @MainActor

@@ -18,7 +18,7 @@ from api.errors import (
 from api.health import get_health_status
 from api.jobs.refresh import nightly_refresh, refresh_breach_monitoring, send_weekly_digests
 from api.middleware.rate_limit import register_rate_limiting
-from api.routers import apps, breaches, devices, health_score, rights, scores, search, trackers, transparency
+from api.routers import apps, breaches, devices, health_score, retention, rights, scores, search, trackers, transparency
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -101,6 +101,7 @@ app.include_router(devices.router)
 app.include_router(scores.router)
 app.include_router(trackers.router)
 app.include_router(transparency.router)
+app.include_router(retention.router)
 
 
 @app.get("/health")

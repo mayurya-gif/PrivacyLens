@@ -97,14 +97,10 @@ struct GradeChangeDiffView: View {
                 .padding(.vertical, 4)
             }
 
-            HStack {
-                Link("What changed in scoring v2.0? →",
-                     destination: URL(
-                         string: "https://privacylens.app/methodology#changelog"
-                     )!)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color(hex: "#007AFF"))
-                Spacer()
+            NavigationLink {
+                MethodologyCentreView(focus: .changelog)
+            } label: {
+                MethodologyLinkLabel(text: "What changed in scoring v2.0? →")
             }
         }
         .padding(DS.cardPadding)
